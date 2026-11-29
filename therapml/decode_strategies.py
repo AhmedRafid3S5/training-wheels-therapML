@@ -60,3 +60,47 @@ def sample_next_token(
     return sampled_2d.reshape(orig_shape).long()
 
 
+@torch.inference_mode()
+def decode(
+    model: nn.Module,
+    prompt_ids: list[int],
+    max_new_tokens: int,
+    *,
+    temperature: float,
+    top_k: int | None = None,
+    top_p: float | None = None,
+    context_length: int,
+    use_kv_cache: bool,
+) -> list[int]:
+    if max_new_tokens <= 0:
+        return []
+
+    first_param = next(model.parameters(), None)
+    device = first_param.device if first_param is not None else torch.device("cpu")
+    new_tokens: list[int] = []
+
+    if not use_kv_cache:
+        ids = list(prompt_ids)
+        for _ in range(max_new_tokens):
+            window = ids[-context_length:]
+            x = torch.tensor([window], dtype=torch.long, device=device)
+            logits = model(x)[0, -1, :]  # 1-arg call so toy models work too
+            next_id = int(sample_next_token(logits, temperature, top_k, top_p).item())
+            ids.append(next_id)
+            new_tokens.append(next_id)
+        return new_tokens
+
+    # KV-cached path: reset cache, prefill prompt, then decode 1 token per step
+    model.reset_kv_cache()
+    x = torch.tensor([prompt_ids], dtype=torch.long, device=device)
+    logits = model(x, use_kv_cache=True)[0, -1, :]
+    next_id = int(sample_next_token(logits, temperature, top_k, top_p).item())
+    new_tokens.append(next_id)
+
+    for _ in range(max_new_tokens - 1):
+        x = torch.tensor([[next_id]], dtype=torch.long, device=device)
+        logits = model(x, use_kv_cache=True)[0, -1, :]
+        next_id = int(sample_next_token(logits, temperature, top_k, top_p).item())
+        new_tokens.append(next_id)
+
+    return new_tokens

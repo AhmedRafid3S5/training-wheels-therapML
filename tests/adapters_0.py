@@ -105,7 +105,16 @@ def run_decode(
 
     Both paths must produce the same tokens for the same seed.
     """
-    raise NotImplementedError
+    return decode(
+        model,
+        prompt_ids,
+        max_new_tokens,
+        temperature=temperature,
+        top_k=top_k,
+        top_p=top_p,
+        context_length=context_length,
+        use_kv_cache=use_kv_cache,
+    )
 
 
 # --- Task 3: Post-Training Quantization -------------------------------------

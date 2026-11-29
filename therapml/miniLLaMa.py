@@ -2,7 +2,7 @@ import torch
 import torch.nn as nn
 from torch import Tensor
 
-from therapml.transformer import TransformerBlock, RMSNorm, LayerNorm
+from therapml.transformer import TransformerBlock, RMSNorm, LayerNorm, TransformerBlock_cached
 
 class MiniLlama(nn.Module):
 
@@ -16,30 +16,47 @@ class MiniLlama(nn.Module):
                  d_ff :          int,
                  rope_theta:     float,
                  tie_weights:    bool = True,
-                 use_MHA_GELU:   bool = False):
+                 use_MHA_GELU:   bool = False,
+                 use_kv_cache:   bool = False):
 
         super().__init__()
 
         self.context_length = context_length
         self.tie_weights = tie_weights
+        self.use_kv_cache = use_kv_cache
         # a massive 2D look up table of rows= vocab_size, col= d_model (d dimensional space)
         self.token_embeddings = nn.Embedding(vocab_size, d_model)
         # token_embeddings are fully trainable parameters
         nn.init.normal_(self.token_embeddings.weight, mean=0.0, std=0.02)
 
-        #Stack of Transformer Blocks
-        self.layers = nn.ModuleList([
-            TransformerBlock(
-                d_model=d_model,
-                num_heads=num_heads,
-                num_kv_heads=num_kv_heads,
-                d_ff=d_ff,
-                max_seq_len=context_length,
-                theta=rope_theta,
-                MHA_GELU=use_MHA_GELU
-            )
-            for _ in range(num_layers)
-        ])
+        # Stack of Transformer Blocks: use TransformerBlock_cached for GQA+SwiGLU so KV cache can be toggled per call
+        if use_MHA_GELU:
+            if use_kv_cache:
+                raise ValueError("KV cache is not supported with use_MHA_GELU=True.")
+            self.layers = nn.ModuleList([
+                TransformerBlock(
+                    d_model=d_model,
+                    num_heads=num_heads,
+                    num_kv_heads=num_kv_heads,
+                    d_ff=d_ff,
+                    max_seq_len=context_length,
+                    theta=rope_theta,
+                    MHA_GELU=True,
+                )
+                for _ in range(num_layers)
+            ])
+        else:
+            self.layers = nn.ModuleList([
+                TransformerBlock_cached(
+                    d_model=d_model,
+                    num_heads=num_heads,
+                    num_kv_heads=num_kv_heads,
+                    d_ff=d_ff,
+                    max_seq_len=context_length,
+                    theta=rope_theta,
+                )
+                for _ in range(num_layers)
+            ])
         if use_MHA_GELU:
            self.ln_final = LayerNorm(d_model)
         else:
@@ -53,11 +70,13 @@ class MiniLlama(nn.Module):
             #use the same matrix for up and down projections
             self.lm_head.weight = self.token_embeddings.weight
 
-    def forward(self, in_indices: Tensor) :
+    def forward(self, in_indices: Tensor, use_kv_cache: bool | None = None):
          """
-                in_indices : (batch, seq)  — integer token IDs, 0 ≤ id < vocab_size
-                Returns    : (batch, seq, vocab_size)  — logits for each position
+                in_indices   : (batch, seq)  — integer token IDs, 0 ≤ id < vocab_size
+                use_kv_cache : optional per-call override (defaults to self.use_kv_cache)
+                Returns      : (batch, seq, vocab_size)  — logits for each position
         """
+         use_cache = self.use_kv_cache if use_kv_cache is None else use_kv_cache
          batch, seq = in_indices.shape
          #use the embeddings lookup table to convert token id into an embedding vector
          x = self.token_embeddings(in_indices) # shape: [batch, seq, d_model]
@@ -65,13 +84,22 @@ class MiniLlama(nn.Module):
          token_positions = torch.arange(seq, device=in_indices.device)
 
          #pass through every transformer block
-         for tf_block in self.layers:
-             x = tf_block(x, token_positions) # shape: [batch, seq, d_model]
-
+         if use_cache:
+             for tf_block in self.layers:
+                 x = tf_block(x, token_positions, True) # shape: [batch, seq, d_model]
+         else:
+             for tf_block in self.layers:
+                 x = tf_block(x, token_positions) # shape: [batch, seq, d_model]
          x = self.ln_final(x)
          raw_logits = self.lm_head(x)
 
          return raw_logits
+
+    def reset_kv_cache(self) -> None:
+        """Reset the KV cache across all transformer blocks before starting a new sequence."""
+        for layer in self.layers:
+            if hasattr(layer, "reset_kv_cache"):
+                layer.reset_kv_cache()
 
     def load_weights(self, weights: dict[str, Tensor]) -> None:
         if self.tie_weights:

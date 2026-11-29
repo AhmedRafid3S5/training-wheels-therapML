@@ -9,6 +9,7 @@ from therapml.norm import myRMSnorm, myLayerNorm
 from therapml.attention import *
 from therapml.activations import Activation
 from therapml.rope import rope
+from therapml.kv_cache import CachedGQA, run_cached_attention
 
 # Prenormalization with RMSNorm applied before each sub layer
 
@@ -195,3 +196,58 @@ class TransformerBlock(nn.Module):
         out = h + self.ffn(self.ln2(h))
         return out
 
+class TransformerBlock_cached(nn.Module):
+    """
+    Transformer block with optional stateful KV-cache during inference.
+
+    Data-flow:
+            x  →  RMSNorm  →  GQA + RoPE (cached or full)  →  + x  →  h
+            h  →  RMSNorm  →  SwiGLU FFN                   →  + h  →  out
+    """
+
+    def __init__(
+        self,
+        d_model,
+        num_heads,
+        num_kv_heads,
+        d_ff,
+        max_seq_len,
+        theta,
+        MHA_GELU: bool = False,
+    ) -> None:
+        super().__init__()
+        if MHA_GELU:
+            raise ValueError("TransformerBlock_cached only supports GQA + SwiGLU (MHA_GELU=False).")
+
+        self.ln1 = RMSNorm(d_model)
+        self.attn = GroupedQueryAttention(d_model, num_heads, num_kv_heads, max_seq_len, theta)
+        self.ln2 = RMSNorm(d_model)
+        self.ffn = SwiGLU(d_model, d_ff)
+
+        # Lazily initialized on the first cached forward pass so weights are already on the target device
+        self.kv_attn: CachedGQA | None = None
+
+    def reset_kv_cache(self):
+        """Clear the cached K/V tensors so a new sequence can start from position 0."""
+        self.kv_attn = None
+
+    def forward(self, x, token_positions=None, use_kv_cache: bool = False):
+        if use_kv_cache:
+            if self.kv_attn is None:
+                self.kv_attn = CachedGQA(
+                    self.attn.d_model,
+                    self.attn.num_heads,
+                    self.attn.num_kv_heads,
+                    self.attn.max_seq_len,
+                    self.attn.theta,
+                    self.attn.q_proj.weight,
+                    self.attn.k_proj.weight,
+                    self.attn.v_proj.weight,
+                    self.attn.output_proj.weight,
+                )
+            h = x + run_cached_attention(self.kv_attn, self.ln1(x))
+        else:
+            h = x + self.attn(self.ln1(x), token_positions)
+
+        out = h + self.ffn(self.ln2(h))
+        return out
