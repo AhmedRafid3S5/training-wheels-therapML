@@ -1,6 +1,6 @@
 # Training Modules - TherapML
 
-A structured training program for the TherapML team, covering foundational ML mathematics through hands-on PyTorch implementation. Fork this repo, implement each task inside `therapml/`, wire your code through `tests/adapters.py` (and `tests/adapters_0.py` for Phase 3), and run the automated test suite to validate both **correctness** and **performance**.
+A structured training program for the TherapML team, covering foundational ML mathematics through hands-on PyTorch implementation. Fork this repo, implement each task inside `therapml/`, wire your code through `tests/adapters.py` (and `tests/adapters_0.py` for Phases 3–5), and run the automated test suite to validate both **correctness** and **performance**.
 
 ---
 
@@ -11,7 +11,7 @@ therapml/                            # Your implementation goes here
 ├── __init__.py
 tests/
 ├── adapters.py                      # Glue layer — connect your code to the tests (Phases 1–2)
-├── adapters_0.py                    # Glue layer for Phase 3
+├── adapters_0.py                    # Glue layer for Phases 3–5
 ├── conftest.py                      # Shared pytest fixtures & snapshot utilities
 ├── common.py                        # Shared constants (FIXTURES_PATH)
 ├── test_basic_tensor.py             # Pre-phase: tensor multiply & dot product
@@ -59,20 +59,42 @@ tests/
 │       ├── test_evaluation.py       # Task 5: Perplexity, temperature sampling / generation
 │       └── test_tinyshakespeare_integration.py  # Tasks 3–5: End-to-end training on TinyShakespeare
 │
-└── phase_3/                         # Week 5 — LLM Lifecycle & Inference (adapters in adapters_0.py)
-    ├── conftest.py                  # Shared fixtures (small untrained Mini-Llama)
-    ├── common.py                    # Toy models, reference sampling distribution, state_dict size, distinct-n
-    ├── test_decoding.py             # Task 2: Greedy / temperature / top-k / top-p / combined + KV-cache
-    ├── test_quantization.py         # Task 3: INT8 absmax quantization of tensors and the Mini-Llama
-    ├── test_serving.py              # Task 4: Streaming loop, load-testing script (TTFT, throughput, latency)
-    └── test_inference_integration.py  # Tasks 2–3: Decoding + INT8 on a TinyShakespeare-trained Mini-Llama
+├── phase_3/                         # Week 5 — LLM Lifecycle & Inference (adapters in adapters_0.py)
+│   ├── conftest.py                  # Shared fixtures (small untrained Mini-Llama)
+│   ├── common.py                    # Toy models, reference sampling distribution, state_dict size, distinct-n
+│   ├── test_decoding.py             # Task 2: Greedy / temperature / top-k / top-p / combined + KV-cache
+│   ├── test_quantization.py         # Task 3: INT8 absmax quantization of tensors and the Mini-Llama
+│   ├── test_serving.py              # Task 4: Streaming loop, load-testing script (TTFT, throughput, latency)
+│   └── test_inference_integration.py  # Tasks 2–3: Decoding + INT8 on a TinyShakespeare-trained Mini-Llama
+│
+├── phase_4/                         # Week 6 (Days 1–3) — Modern LLM Evaluation (adapters in adapters_0.py)
+│   ├── conftest.py                  # Shared fixtures (small untrained Mini-Llama)
+│   ├── common.py                    # Toy byte-level models, 3-subject MMLU-format set, rubric, summaries, fake judges
+│   ├── test_mmlu.py                 # Task 1: MMLU prompt format, continuation log-likelihood, few-shot eval loop
+│   ├── test_nlg_metrics.py          # Task 2: LCS, ROUGE-L from scratch, corpus BLEU-4, metric limitations
+│   ├── test_llm_judge.py            # Tasks 3 & 5: Judge prompt, robust JSON parsing, batch judging, mean ± std, cost tracker
+│   ├── test_bias_and_agreement.py   # Task 4: Cohen's kappa, Pearson, pairwise verdicts, position & verbosity bias probes
+│   └── test_evaluation_integration.py  # Tasks 1–5: Evaluation toolkit on a TinyShakespeare-trained Mini-Llama
+│
+└── phase_5/                         # Weeks 6–7 — Advanced RAG & Context Engineering (adapters in adapters_0.py)
+    ├── common.py                    # Fake embedders (hashing / concept), hybrid corpus, encyclopedia, fake LLM
+    ├── part_1/                      # Week 6 (Days 4–5) — Embeddings & Storage
+    │   ├── test_embeddings.py       # Task 1: Recall@k / Precision@k, embedding model benchmark (dim, latency, recall)
+    │   ├── test_vector_store.py     # Task 2: Vector DB CRUD, metadata filters, recall vs. exact search, latency at 1K/10K/100K
+    │   └── test_chunking.py         # Task 3: Fixed-size, recursive splitting, parent-document retriever, comparison table
+    └── part_2/                      # Week 7 — Advanced Retrieval & Context Engineering
+        ├── test_hybrid_search.py    # Tasks 4–5: BM25, RRF, BM25 vs. dense vs. hybrid, cross-encoder re-ranking
+        ├── test_query_transformation.py  # Task 6: HyDE, query decomposition, multi-hop comparison
+        ├── test_context_engineering.py   # Task 7: Naive vs. relevance-ordered context, budget manager, lost in the middle
+        ├── test_rag_evaluation.py   # Task 9: Context precision / recall, faithfulness, answer relevancy (Ragas-style)
+        └── test_rag_pipeline.py     # Tasks 4–9: Full pipeline, abstention, failure modes, evaluation report
 ```
 
 ---
 
 ## How It Works
 
-Every test imports thin adapter functions from `tests/adapters.py` (Phases 1–2) or `tests/adapters_0.py` (Phase 3). Each adapter starts as `raise NotImplementedError`. Your job:
+Every test imports thin adapter functions from `tests/adapters.py` (Phases 1–2) or `tests/adapters_0.py` (Phases 3–5). Each adapter starts as `raise NotImplementedError`. Your job:
 
 1. **Implement** the logic inside `therapml/` (create whatever modules and classes you need).
 2. **Wire** your code into the adapter files — replace `raise NotImplementedError` with imports and calls to your implementation.
@@ -113,6 +135,9 @@ pytest tests/phase_1/part_2/ -v        # Week 2 — PyTorch toolbox
 pytest tests/phase_2/part_1/ -v        # Week 3 — Tokenization & attention
 pytest tests/phase_2/part_2/ -v        # Week 4 — Mini-Llama
 pytest tests/phase_3/ -v               # Week 5 — Decoding, quantization, serving
+pytest tests/phase_4/ -v               # Week 6 — LLM evaluation
+pytest tests/phase_5/part_1/ -v        # Week 6 — Embeddings, vector DB, chunking
+pytest tests/phase_5/part_2/ -v        # Week 7 — Hybrid search, re-ranking, query transformation, context, RAG eval
 
 # Run a single task
 pytest tests/phase_1/part_1/test_pca.py -v
@@ -121,7 +146,7 @@ pytest tests/phase_1/part_1/test_pca.py -v
 pytest tests/phase_1/part_1/ -v -k "not Performance"
 
 # Skip the slow end-to-end training tests too
-pytest tests/phase_2/ tests/phase_3/ -v -k "not Performance and not Integration"
+pytest tests/phase_2/ tests/phase_3/ tests/phase_4/ -v -k "not Performance and not Integration"
 ```
 
 > Run `pytest` from the repository root. Snapshot tests load reference outputs from `tests/_snapshots/` using a relative path.
@@ -243,6 +268,89 @@ PHASE3_SERVER_URL=http://localhost:8000 PHASE3_SERVER_MODEL=microsoft/Phi-3-mini
 ```
 
 > Task 1 (lifecycle diagram), the GPTQ/AWQ 4-bit comparison on a public 8B model, and the vLLM/TGI vs. naive-loop write-up are written deliverables and have no required automated tests.
+
+---
+
+## Phase 4 — Task Reference
+
+### Modern LLM Evaluation (Week 6, Days 1–3)
+
+Phase 4 adapters live in **`tests/adapters_0.py`**. The integration test reuses your Phase 1–3 adapters (`get_mini_llama`, the BPE adapters, `get_adam_cls`, `run_lr_schedule`, `run_gradient_clipping`, `run_decode`).
+
+| Test File | Task | What You Implement | Key Acceptance Criteria |
+|---|---|---|---|
+| `test_mmlu.py` | Benchmark Evaluation — MMLU | `run_format_mmlu_prompt`, `run_continuation_logprob`, `run_mmlu_eval` | Exact MMLU / `lm-evaluation-harness` prompt; continuation log-likelihood matches hand computation and the chain rule, one forward pass, context truncated from the left to exactly `context_length`; an answer-key model scores 100%, a constant model its base rate, the right number of few-shot examples, micro-averaged accuracy, ties → lowest letter; ≤3× a reference loop |
+| `test_nlg_metrics.py` | Programmatic Metrics | `run_lcs_length`, `run_rouge_l`, `run_bleu` | LCS on classic examples; ROUGE-L P/R/F1 with `rouge_score` tokenization (matches the library if installed); corpus BLEU with clipped precision, closest-reference brevity penalty and zero for missing n-grams (matches `nltk` if installed); a contradiction with high overlap beats a correct paraphrase; ≤3× (LCS) / ≤10× (BLEU) a reference |
+| `test_llm_judge.py` | LLM-as-a-Judge + Cost & Latency | `run_build_judge_prompt`, `run_parse_judge_output`, `run_judge_batch`, `run_judge_summary`, `get_cost_tracker`, *(optional)* `get_teacher_judge` | Prompt carries the configurable JSON rubric and the item; parsing survives code fences, prose, invalid braces, nested `{"score", "reasoning"}`, case-insensitive keys and string scores, and raises `ValueError` on missing / non-integer / out-of-range scores; batch keeps order, runs exactly `max_workers` calls at once, retries unparsable replies and returns `None` after `1 + max_retries` failures; mean ± sample std per dimension; exact, thread-safe token / cost / latency accounting |
+| `test_bias_and_agreement.py` | Human Baseline & Bias Detection | `run_cohens_kappa`, `run_pearson_correlation`, `run_build_pairwise_prompt`, `run_parse_pairwise_verdict`, `run_position_bias_probe`, `run_verbosity_bias_probe` | Kappa (unweighted / linear / quadratic) matches the textbook example and scikit-learn; human vs. judge agreement report; swapping answer order exposes a first-position judge (consistency 0, first-position rate 1) and a partially biased one exactly; asking in both orders cancels position bias and exposes a length-loving judge (verbose win rate 1) |
+| `test_evaluation_integration.py` | Evaluation, End-to-End | *(reuses everything)* | Mini-Llama trained 600 steps on TinyShakespeare: MMLU-format benchmark near chance (an answer-key model gets 100%); 10 greedy completions have a higher ROUGE-L against the true continuation than an untrained model; a stand-in judge grades them in a batch with cost tracking, and the trained model is more coherent |
+
+**Conventions the Phase 4 tests rely on** (also documented in `tests/adapters_0.py`):
+
+- **MMLU:** examples are `{"question", "choices": [4], "answer": 0–3}`. The prompt ends with `"Answer:"`, and the letters are scored as the continuations `" A"` … `" D"`, encoded separately from the prompt.
+- **Judge replies:** a JSON object mapping every rubric dimension to an integer (or `{"score": int, ...}`), anywhere in the reply. Pairwise replies are `{"winner": "A" | "B" | "tie"}`, where A is the answer shown first.
+- **Bias probes:** every case is asked in both orders; a tie counts as half a win.
+
+Optional real-world runs (skipped unless the variables are set):
+
+```bash
+# Grade the 10 summaries and probe biases with a real Teacher Model (OpenAI-compatible endpoint)
+PHASE4_JUDGE_URL=https://api.openai.com PHASE4_JUDGE_MODEL=gpt-4o PHASE4_JUDGE_API_KEY=sk-... \
+PHASE4_JUDGE_INPUT_PRICE=2.5 PHASE4_JUDGE_OUTPUT_PRICE=10 \
+    pytest tests/phase_4/ -v -k Teacher
+
+# Real MMLU subjects (Computer Science, Elementary Math, Jurisprudence) from the original MMLU data/ directory
+PHASE4_MMLU_DIR=~/data/mmlu/data pytest tests/phase_4/test_evaluation_integration.py -v -k MMLU
+
+# Compare against the reference libraries
+uv pip install rouge-score nltk scikit-learn
+```
+
+> The evaluation report (tables, error bars, discussion of why ROUGE / BLEU fail on open-ended text, the public-baseline comparison) is a written deliverable and has no automated tests.
+
+---
+
+## Phase 5 — Task Reference
+
+### Advanced RAG & Context Engineering (Week 6 Days 4–5 + Week 7)
+
+Phase 5 adapters live in **`tests/adapters_0.py`**. Models are passed in as plain callables: `embed_fn(texts) -> (n, dim) array`, `llm(prompt) -> str`, `score_fn([(query, passage), ...]) -> [float]`. The tests use small deterministic fakes, so they run offline. Plug in real models for your own experiments.
+
+#### Part 1: Foundations — Embeddings & Storage (Week 6, Days 4–5)
+
+| Test File | Task | What You Implement | Key Acceptance Criteria |
+|---|---|---|---|
+| `test_embeddings.py` | Embedding Model Benchmarking | `run_recall_at_k`, `run_precision_at_k`, `run_benchmark_embedder`, *(optional)* `get_embedding_model` | Metrics on hand-worked examples; benchmark reports dimension, ms/document (all documents embedded in one timed call) and Recall@5/@10 matching a brute-force reference; the better model wins the comparison table |
+| `test_vector_store.py` | Vector Database Integration | `get_vector_store` (Qdrant / ChromaDB / Weaviate wrapper) | Insert / search / update-by-upsert / delete / count; scores are cosine similarities; filters (`=`, `$gt/$gte/$lt/$lte`, `$in`, AND) match brute force; ≥95% recall@10 vs. exact search; at 100K documents search is ≤5× NumPy brute force |
+| `test_chunking.py` | Chunking Strategy Comparison | `run_fixed_size_chunks`, `run_recursive_split`, `run_parent_document_retrieval` | Fixed-size windows with exact overlap; recursive splitting is lossless, bounded, respects paragraph → line → sentence → word boundaries and merges greedily; parent retriever returns unique parents in rank order; comparison table (Recall@5, avg chunk size, chunks/doc) where parent-document retrieval wins; splitting 1.1 MB < 3 s |
+
+#### Part 2: Advanced Retrieval & Context Engineering (Week 7)
+
+| Test File | Task | What You Implement | Key Acceptance Criteria |
+|---|---|---|---|
+| `test_hybrid_search.py` | Hybrid Search + Re-ranking | `get_bm25_index`, `run_reciprocal_rank_fusion`, `run_rerank`, *(optional)* `get_cross_encoder` | BM25 (Lucene IDF) matches a hand example and a reference for several `k1`/`b`; TF saturation, IDF and length normalisation behave; exact RRF scores; on a corpus of product-code and synonym queries BM25 and dense each reach Recall@5 = 0.5 and **hybrid reaches 1.0**; re-ranking scores all candidates in one call and lifts Precision@5 from 0 to 0.8; BM25 ≤5× a reference |
+| `test_query_transformation.py` | Query Transformation | `run_hyde_retrieve`, `run_decompose_query`, `run_decomposed_retrieve` | HyDE embeds and averages the LLM's hypothetical answers (not the query) and finds a document the raw query misses; sub-query parsing handles numbered / bulleted lists; sub-query results are fused with RRF; on multi-hop questions decomposition reaches Recall@2 = 1.0 and beats the original query |
+| `test_context_engineering.py` | Context Window Engineering | `run_build_context`, `run_context_budget` | Naive / relevance-first / relevance-last ordering (stable ties); budget manager keeps the best chunks whole, truncates the first one that does not fit, fills but never exceeds the budget; **"lost in the middle"**: naive stuffing gives faithfulness 0, relevance-ordered contexts give 1.0 |
+| `test_rag_evaluation.py` | RAG Evaluation | `run_context_precision`, `run_context_recall`, `run_faithfulness`, `run_answer_relevancy` | Ragas definitions with the LLM steps passed in: rank-aware context precision, context recall, supported-claim fraction (NaN without claims), mean cosine of generated questions |
+| `test_rag_pipeline.py` | Full Pipeline + Failure Modes | `get_rag_pipeline` | Hybrid retrieval answers both query types with the right document first, documents embedded once, cross-encoder re-ranks the RRF candidates; the prompt holds the question and the in-budget contexts; **abstains without calling the LLM** when nothing is relevant; multi-hop and adversarial queries documented; evaluation report with context precision = recall = faithfulness = 1.0 |
+
+**Conventions the Phase 5 tests rely on** (also documented in `tests/adapters_0.py`):
+
+- **Cosine similarity** is always computed on the raw vectors. Fake embedders do not return unit vectors.
+- **Ranked lists** are best first. RRF uses 1-based ranks: `score(d) = Σ 1 / (k + rank)`, with `k = 60` unless given.
+- **Pipeline retrieval:** BM25 ranks only documents with a positive score, dense ranks all documents, both are fused with RRF, then the top `num_candidates` are re-ranked. The pipeline abstains when no document has a positive BM25 score *and* none reaches `min_relevance` cosine similarity.
+- **Context budget:** tokens are counted with the given `encode`. The first chunk that does not fit is truncated to the remaining tokens, and selection stops there.
+
+Optional real-model runs (skipped unless the variables are set; need `sentence-transformers`):
+
+```bash
+PHASE5_EMBEDDING_MODELS=sentence-transformers/all-MiniLM-L6-v2,BAAI/bge-large-en-v1.5 \
+    pytest tests/phase_5/part_1/test_embeddings.py -v -k RealModels
+PHASE5_CROSS_ENCODER=cross-encoder/ms-marco-MiniLM-L-12-v2 \
+    pytest tests/phase_5/part_2/test_hybrid_search.py -v -k RealCrossEncoder
+```
+
+> NarrativeQA benchmarks, Ragas / DeepEval framework runs, and the failure-mode report are written deliverables. The tests use TinyShakespeare and small synthetic corpora with known answers so they run offline.
 
 ---
 
