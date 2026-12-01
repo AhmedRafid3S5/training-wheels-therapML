@@ -16,6 +16,8 @@ from jaxtyping import Float, Int
 from torch import Tensor, nn
 
 from therapml.decode_strategies import *
+from therapml.quantization import naiveINT8_quantization, naiveINT8_dequantization, quantize_model_int8
+from therapml.quantization import *
 
 # ============================================================================
 # Phase 3: The LLM Lifecycle & Inference  (Week 5)
@@ -133,12 +135,12 @@ def run_quantize_int8(weight: Float[Tensor, "..."]) -> tuple[Tensor, Tensor]:
     """Quantize *weight* and return ``(W_q, s)``. ``W_q`` has the same shape as
     *weight* and dtype ``torch.int8``. ``s`` is a 0-dim ``torch.float32``
     tensor."""
-    raise NotImplementedError
+    return naiveINT8_quantization(weight)
 
 
 def run_dequantize_int8(w_q: Tensor, scale: Tensor) -> Float[Tensor, "..."]:
     """Return the ``torch.float32`` approximation ``W_q · s``."""
-    raise NotImplementedError
+    return naiveINT8_dequantization(w_q, scale)
 
 
 def run_quantize_model_int8(model: nn.Module) -> nn.Module:
@@ -155,7 +157,7 @@ def run_quantize_model_int8(model: nn.Module) -> nn.Module:
       used by ``run_decode(..., use_kv_cache=True)``.
     * *model* itself must not be modified.
     """
-    raise NotImplementedError
+    return quantize_model_int8(model)
 
 
 # --- Task 4: Model Serving — Local Deployment -------------------------------
