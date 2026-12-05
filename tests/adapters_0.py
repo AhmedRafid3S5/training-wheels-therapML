@@ -21,6 +21,7 @@ from therapml.decode_strategies import *
 from therapml.quantization import naiveINT8_quantization, naiveINT8_dequantization, quantize_model_int8
 from therapml.simpleVLLM_server import load_test, make_server_client
 from therapml.quantization import *
+from therapml.mmlu_eval import *
 
 # ============================================================================
 # Phase 3: The LLM Lifecycle & Inference  (Week 5)
@@ -283,7 +284,7 @@ def run_format_mmlu_prompt(subject: str, question: str, choices: list[str], few_
       ``"{question}\\nA. {c0}\\nB. {c1}\\nC. {c2}\\nD. {c3}\\nAnswer: {letter}\\n\\n"``.
     * The test question block, which ends with ``"Answer:"`` (no trailing space).
     """
-    raise NotImplementedError
+    return format_mmlu_prompt(subject, question, choices, few_shot)
 
 
 def run_continuation_logprob(
@@ -299,7 +300,7 @@ def run_continuation_logprob(
     Python float. The tests guarantee ``1 <= len(continuation_ids) <= context_length``.
     Must work for any module that maps ``(batch, seq)`` ids to ``(batch, seq, vocab)`` logits.
     """
-    raise NotImplementedError
+    return continuation_logprob(model, context_ids, continuation_ids, context_length)
 
 
 def run_mmlu_eval(
@@ -326,8 +327,14 @@ def run_mmlu_eval(
         ``per_subject`` – ``{subject: accuracy}``
         ``overall``     – accuracy over all questions of all subjects (micro average)
     """
-    raise NotImplementedError
-
+    return mmlu_eval(
+        model,
+        encode,
+        dev,
+        test,
+        num_shots=num_shots,
+        context_length=context_length,
+    )
 
 # --- Task 2: Programmatic Metrics — NLG Evaluation --------------------------
 
