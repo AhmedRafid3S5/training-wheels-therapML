@@ -1,4 +1,5 @@
-# Python-generated files
+# Tokenizer artifacts
+*bpe Python-generated files
 __pycache__/
 *.py[oc]
 build/
@@ -6,10 +7,15 @@ dist/
 wheels/
 *.egg-info
 
-# Virtual environments
+# Tokenizer artifacts
+*bpe Virtual environments
 .venv
 tests/adapters.py
 
-# Quantized model artifacts
+# Tokenizer artifacts
+*bpe Quantized model artifacts
 Qwen3-8B-autoawq-4bit/
 Qwen3-8B-autogptq-4bit/
+
+# Tokenizer artifacts
+*bpe*
