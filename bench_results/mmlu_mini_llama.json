@@ -1,0 +1,84 @@
+{
+  "model": {
+    "params": 20161920,
+    "vocab_size": 4096,
+    "context_length": 512,
+    "d_model": 384,
+    "num_layers": 12,
+    "num_heads": 8,
+    "num_kv_heads": 2,
+    "d_ff": 1024
+  },
+  "training": {
+    "steps": 10000,
+    "batch_size": 16,
+    "grad_accum_steps": 1,
+    "train_tokens": 34507655,
+    "val_tokens": 3827737,
+    "final_val_loss": 6.572928786277771
+  },
+  "mmlu": {
+    "Computer Science": {
+      "mmlu_config": "college_computer_science",
+      "num_questions": 100,
+      "letter_accuracy": 0.15,
+      "cloze_accuracy": 0.28,
+      "letter_prediction_distribution": {
+        "A": 0,
+        "B": 100,
+        "C": 0,
+        "D": 0
+      },
+      "gold_answer_distribution": {
+        "A": 26,
+        "B": 15,
+        "C": 26,
+        "D": 33
+      },
+      "prompts_truncated": 0
+    },
+    "Elementary Math": {
+      "mmlu_config": "elementary_mathematics",
+      "num_questions": 378,
+      "letter_accuracy": 0.2566137566137566,
+      "cloze_accuracy": 0.2037037037037037,
+      "letter_prediction_distribution": {
+        "A": 0,
+        "B": 378,
+        "C": 0,
+        "D": 0
+      },
+      "gold_answer_distribution": {
+        "A": 79,
+        "B": 97,
+        "C": 101,
+        "D": 101
+      },
+      "prompts_truncated": 0
+    },
+    "Jurisprudence": {
+      "mmlu_config": "jurisprudence",
+      "num_questions": 108,
+      "letter_accuracy": 0.2962962962962963,
+      "cloze_accuracy": 0.21296296296296297,
+      "letter_prediction_distribution": {
+        "A": 0,
+        "B": 108,
+        "C": 0,
+        "D": 0
+      },
+      "gold_answer_distribution": {
+        "A": 28,
+        "B": 32,
+        "C": 25,
+        "D": 23
+      },
+      "prompts_truncated": 0
+    },
+    "Overall (micro-avg)": {
+      "num_questions": 586,
+      "letter_accuracy": 0.24573378839590443,
+      "cloze_accuracy": 0.21843003412969283
+    }
+  }
+}

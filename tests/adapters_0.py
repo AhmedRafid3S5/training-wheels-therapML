@@ -22,6 +22,7 @@ from therapml.quantization import naiveINT8_quantization, naiveINT8_dequantizati
 from therapml.simpleVLLM_server import load_test, make_server_client
 from therapml.quantization import *
 from therapml.mmlu_eval import *
+from therapml.nlg_metrics import *
 
 # ============================================================================
 # Phase 3: The LLM Lifecycle & Inference  (Week 5)
@@ -341,7 +342,7 @@ def run_mmlu_eval(
 
 def run_lcs_length(a: list[str], b: list[str]) -> int:
     """Length of the longest common subsequence of two token lists."""
-    raise NotImplementedError
+    return lcs_length(a,b)
 
 
 def run_rouge_l(reference: str, candidate: str) -> dict[str, float]:
@@ -358,7 +359,7 @@ def run_rouge_l(reference: str, candidate: str) -> dict[str, float]:
     Return ``{"precision", "recall", "fmeasure"}``, all 0.0 if either side has
     no tokens (or the LCS is empty).
     """
-    raise NotImplementedError
+    return ROGUE_L(reference, candidate)
 
 
 def run_bleu(list_of_references: list[list[list[str]]], hypotheses: list[list[str]], max_n: int = 4) -> float:
@@ -377,7 +378,7 @@ def run_bleu(list_of_references: list[list[list[str]]], hypotheses: list[list[st
       shorter one wins a tie). ``BP = 1`` if ``c > r`` else ``exp(1 − r / c)``.
     * ``BLEU = BP · exp(Σ log(p_n) / max_n)``, and 0 if any ``p_n`` is 0.
     """
-    raise NotImplementedError
+    return bleu(list_of_references, hypotheses, max_n=max_n)
 
 
 # --- Task 3: LLM-as-a-Judge  (judge_suite.py) --------------------------------
