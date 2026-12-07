@@ -23,6 +23,7 @@ from therapml.simpleVLLM_server import load_test, make_server_client
 from therapml.quantization import *
 from therapml.mmlu_eval import *
 from therapml.nlg_metrics import *
+import therapml.judge as judge_mod
 
 # ============================================================================
 # Phase 3: The LLM Lifecycle & Inference  (Week 5)
@@ -402,30 +403,15 @@ def run_bleu(list_of_references: list[list[list[str]]], hypotheses: list[list[st
 # An *item* to grade is a dict ``{"instruction": str, "source": str, "response": str}``.
 
 
-def run_build_judge_prompt(rubric: dict, item: dict) -> str:
-    """Build the evaluation prompt for the Teacher Model.
+# --- Task 3: LLM-as-a-Judge  (judge_suite.py) --------------------------------
 
-    It must contain, verbatim: every dimension name and its description, the
-    score range, the item's instruction, source and response, and the word
-    ``JSON`` (asking for the JSON output format described above). The wording
-    is up to you.
-    """
-    raise NotImplementedError
+
+def run_build_judge_prompt(rubric: dict, item: dict) -> str:
+    return judge_mod.build_judge_prompt(rubric, item)
 
 
 def run_parse_judge_output(text: str, rubric: dict) -> dict[str, int]:
-    """Extract ``{dimension: score}`` from a judge reply.
-
-    * Use the first JSON object in *text* that holds every rubric dimension. It
-      may be surrounded by prose, wrapped in Markdown code fences, or come after
-      other ``{...}`` text that is not valid JSON.
-    * Dimension keys match case-insensitively. Extra keys are ignored.
-    * A score is an ``int``, an integer-valued string such as ``"4"``, or an
-      object with a ``"score"`` field holding either of those.
-    * Raise ``ValueError`` if no such object exists, or a score is missing, not
-      an integer, or outside ``rubric["scale"]``.
-    """
-    raise NotImplementedError
+    return judge_mod.parse_judge_output(text, rubric)
 
 
 def run_judge_batch(
@@ -436,91 +422,44 @@ def run_judge_batch(
     max_workers: int = 4,
     max_retries: int = 2,
 ) -> list[dict[str, int] | None]:
-    """Grade every item with *judge* (one ``run_build_judge_prompt`` prompt per
-    item), with at most *max_workers* calls in flight at once (e.g. a
-    ``ThreadPoolExecutor``).
-
-    If a reply cannot be parsed (``run_parse_judge_output`` raises), call the
-    judge again with the same prompt, up to *max_retries* extra times. If every
-    attempt fails, that item's result is ``None``. Results keep the order of *items*.
-    """
-    raise NotImplementedError
+    return judge_mod.judge_batch(
+        judge, rubric, items, max_workers=max_workers, max_retries=max_retries
+    )
 
 
-def run_judge_summary(results: list[dict[str, int] | None], rubric: dict) -> dict[str, dict[str, float]]:
-    """Mean and standard deviation per dimension, skipping ``None`` results.
-
-    Return ``{dimension: {"mean": float, "std": float, "n": int}}`` where ``std``
-    is the *sample* standard deviation (``ddof=1``), or 0.0 when ``n == 1``.
-    """
-    raise NotImplementedError
+def run_judge_summary(
+    results: list[dict[str, int] | None], rubric: dict
+) -> dict[str, dict[str, float]]:
+    return judge_mod.judge_summary(results, rubric)
 
 
 # --- Task 4: Human Evaluation Baseline & Bias Detection  (bias_probe.py) ------
-#
-# Pairwise comparison: the judge sees a question and two answers and must reply
-# with a JSON object ``{"winner": "A" | "B" | "tie"}`` (possibly surrounded by text),
-# where "A" is the answer shown *first* and "B" the answer shown *second*.
 
 
-def run_cohens_kappa(rater_a: list[int], rater_b: list[int], weights: str | None = None) -> float:
-    """Cohen's kappa between two raters, matching ``sklearn.metrics.cohen_kappa_score``.
-
-    The categories are the sorted union of labels used by either rater.
-    ``weights`` is ``None`` (unweighted), ``"linear"`` or ``"quadratic"``.
-    Disagreement weights use the distance between category *indices*.
-    """
-    raise NotImplementedError
+def run_cohens_kappa(
+    rater_a: list[int], rater_b: list[int], weights: str | None = None
+) -> float:
+    return judge_mod.run_cohens_kappa(rater_a, rater_b, weights)
 
 
 def run_pearson_correlation(x: list[float], y: list[float]) -> float:
-    """Pearson correlation coefficient of two equal-length sequences."""
-    raise NotImplementedError
+    return judge_mod.run_pearson_correlation(x, y)
 
 
 def run_build_pairwise_prompt(question: str, first: str, second: str) -> str:
-    """Pairwise comparison prompt. It must contain *question*, *first* and
-    *second* verbatim, with *first* before *second*, and ask for the JSON
-    verdict described above."""
-    raise NotImplementedError
+    return judge_mod.run_build_pairwise_prompt(question, first, second)
 
 
 def run_parse_pairwise_verdict(text: str) -> str:
-    """Return ``"A"``, ``"B"`` or ``"tie"`` from a judge reply. The JSON object may
-    be surrounded by text or code fences, and the value is case-insensitive.
-    Raise ``ValueError`` if there is no valid verdict."""
-    raise NotImplementedError
+    return judge_mod.run_parse_pairwise_verdict(text)
 
 
 def run_position_bias_probe(judge: Callable[[str], str], cases: list[dict]) -> dict:
-    """Position-bias probe. Each case is ``{"question", "answer_1", "answer_2"}``.
-
-    Ask the judge twice per case: once with ``answer_1`` shown first, once with
-    the order swapped. The verdict is *consistent* if both calls prefer the same
-    underlying answer (or both say tie).
-
-    Return a dict with:
-
-        ``consistency_rate``    – fraction of cases with consistent verdicts
-        ``first_position_rate`` – fraction of all ``2 · len(cases)`` verdicts that
-                                  picked the answer shown first (a tie counts as 0.5)
-        ``verdicts``            – ``[(original_order_verdict, swapped_order_verdict), ...]``
-    """
-    raise NotImplementedError
+    return judge_mod.run_position_bias_probe(judge, cases)
 
 
 def run_verbosity_bias_probe(judge: Callable[[str], str], cases: list[dict]) -> dict:
-    """Verbosity-bias probe. Each case is ``{"question", "concise", "verbose"}``
-    holding two equivalent answers.
-
-    Ask the judge twice per case (concise first, then verbose first) so that
-    position bias cancels out. Return a dict with:
-
-        ``verbose_win_rate`` – fraction of all ``2 · len(cases)`` verdicts that
-                               preferred the verbose answer (a tie counts as 0.5)
-        ``verdicts``         – ``[(concise_first_verdict, verbose_first_verdict), ...]``
-    """
-    raise NotImplementedError
+    return judge_mod.run_verbosity_bias_probe(judge, cases)
 
 
 # --- Task 5: Cost & Latency Analysis ----------------------------------------
@@ -532,24 +471,9 @@ def get_cost_tracker(
     input_price_per_million: float,
     output_price_per_million: float,
 ) -> Any:
-    """Wrap *judge* so that every call is metered.
-
-    Return an object that can be called like the judge (``tracker(prompt)`` returns
-    the judge's reply unchanged) and has a ``report()`` method returning:
-
-        ``num_calls``     – number of judge calls
-        ``input_tokens``  – sum of ``count_tokens(prompt)``
-        ``output_tokens`` – sum of ``count_tokens(reply)``
-        ``total_cost``    – input_tokens / 1e6 · input price + output_tokens / 1e6 · output price
-        ``cost_per_call`` – total_cost / num_calls (0.0 before the first call)
-        ``total_latency`` – sum of per-call wall-clock seconds (``time.perf_counter``)
-        ``mean_latency``  – total_latency / num_calls (0.0 before the first call)
-
-    Calls may come from several threads at once (``run_judge_batch``), so the
-    counters must be thread-safe.
-    """
-    raise NotImplementedError
-
+    return judge_mod.CostTracker(
+        judge, count_tokens, input_price_per_million, output_price_per_million
+    )
 
 def get_teacher_judge(base_url: str, model: str, api_key: str | None) -> Callable[[str], str]:
     """*Optional* — only used when ``PHASE4_JUDGE_URL`` is set.
