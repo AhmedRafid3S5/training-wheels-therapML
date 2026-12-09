@@ -224,7 +224,7 @@ if __name__ == "__main__":
     from pathlib import Path
 
     # Ensure project root is in sys.path so we can import from tests
-    project_root = str(Path(__file__).resolve().parent.parent)
+    project_root = str(Path(__file__).resolve().parents[3])
     if project_root not in sys.path:
         sys.path.insert(0, project_root)
 

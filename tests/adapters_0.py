@@ -17,13 +17,17 @@ from jaxtyping import Float, Int
 from numpy.typing import NDArray
 from torch import Tensor, nn
 
-from therapml.decode_strategies import *
-from therapml.quantization import naiveINT8_quantization, naiveINT8_dequantization, quantize_model_int8
-from therapml.simpleVLLM_server import load_test, make_server_client
-from therapml.quantization import *
-from therapml.mmlu_eval import *
-from therapml.nlg_metrics import *
-import therapml.judge as judge_mod
+from therapml.phase_3.decode_strategies import *
+from therapml.phase_3.quantization import naiveINT8_quantization, naiveINT8_dequantization, quantize_model_int8
+from therapml.phase_3.simpleVLLM_server import load_test, make_server_client
+from therapml.phase_3.quantization import *
+from therapml.phase_4.mmlu_eval import *
+from therapml.phase_4.nlg_metrics import *
+from therapml.phase_5.part_1.rag import *
+from therapml.phase_5.part_1.embedding_benchmarks import benchmark_embedder,make_embedding_model
+import therapml.phase_4.judge as judge_mod
+
+
 
 # ============================================================================
 # Phase 3: The LLM Lifecycle & Inference  (Week 5)
@@ -505,12 +509,12 @@ def get_teacher_judge(base_url: str, model: str, api_key: str | None) -> Callabl
 
 def run_recall_at_k(retrieved: list[list], relevant: list[set], k: int) -> float:
     """Mean over queries of ``|retrieved[i][:k] ∩ relevant[i]| / |relevant[i]|``."""
-    raise NotImplementedError
+    return recall_at_k(retrieved, relevant,k)
 
 
 def run_precision_at_k(retrieved: list[list], relevant: list[set], k: int) -> float:
     """Mean over queries of ``|retrieved[i][:k] ∩ relevant[i]| / k``."""
-    raise NotImplementedError
+    return precision_at_k(retrieved, relevant, k)
 
 
 def run_benchmark_embedder(
@@ -530,7 +534,7 @@ def run_benchmark_embedder(
         ``latency_ms_per_doc`` – milliseconds per document for the document embedding call
         ``recall@{k}``         – one entry per k in *ks*, e.g. ``"recall@5"``
     """
-    raise NotImplementedError
+    return benchmark_embedder(embed_fn, documents, queries, relevant, ks)
 
 
 def get_embedding_model(name: str) -> Callable[[list[str]], NDArray]:
@@ -539,7 +543,7 @@ def get_embedding_model(name: str) -> Callable[[list[str]], NDArray]:
     Return an ``embed_fn`` for the named model, e.g.
     ``"sentence-transformers/all-MiniLM-L6-v2"`` or ``"BAAI/bge-large-en-v1.5"``.
     """
-    raise NotImplementedError
+    return make_embedding_model(name)
 
 
 # --- Part 1 · Task 2: Vector Database Integration ---------------------------------

@@ -3,7 +3,7 @@
 # -----------------------------------------------------------------------------
 # Evaluate the saved Qwen3-8B model (Qwen/Qwen3-8B, already in the local
 # Hugging Face cache) on the SAME 3-subject MMLU subset used for the Mini-Llama
-# in therapml/trainMMLU.py, and print the evaluation in the terminal:
+# in therapml/phase_4/trainMMLU.py, and print the evaluation in the terminal:
 #     - Computer Science  (MMLU subject: college_computer_science)
 #     - Elementary Math   (MMLU subject: elementary_mathematics)
 #     - Jurisprudence     (MMLU subject: jurisprudence)
@@ -19,9 +19,9 @@
 # (written by trainMMLU.py), the Mini-Llama scores are printed alongside.
 #
 # Usage (from the project root):
-#     .venv/bin/python -m therapml.evalQwenMMLU                 # zero-shot, as for Mini-Llama
-#     .venv/bin/python -m therapml.evalQwenMMLU --shots 5       # standard 5-shot MMLU (dev split)
-#     .venv/bin/python -m therapml.evalQwenMMLU --model ./Qwen3-8B-autoawq-4bit   # a saved quantized copy
+#     .venv/bin/python -m therapml.phase_4.evalQwenMMLU                 # zero-shot, as for Mini-Llama
+#     .venv/bin/python -m therapml.phase_4.evalQwenMMLU --shots 5       # standard 5-shot MMLU (dev split)
+#     .venv/bin/python -m therapml.phase_4.evalQwenMMLU --model ./Qwen3-8B-autoawq-4bit   # a saved quantized copy
 #
 # Memory: Qwen3-8B in bf16 needs ~17 GB of free GPU memory.
 # =============================================================================
@@ -37,7 +37,7 @@ import torch.nn.functional as F
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 # Reuse the benchmark definition from the Mini-Llama MMLU script
-from therapml.trainMMLU import (
+from therapml.phase_4.trainMMLU import (
     CHOICE_LETTERS,
     EVAL_SUBJECTS,
     format_example,
@@ -47,7 +47,7 @@ from therapml.trainMMLU import (
 )
 
 MODEL_ID = "Qwen/Qwen3-8B"
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 MINI_LLAMA_RESULTS = PROJECT_ROOT / "bench_results" / "mmlu_mini_llama.json"
 
 
@@ -194,7 +194,7 @@ def evaluate_mmlu(model, tokenizer, num_shots: int) -> dict:
 def print_comparison(qwen_results: dict, label: str):
     """Side-by-side with the Mini-Llama results, if trainMMLU.py has been run."""
     if not MINI_LLAMA_RESULTS.exists():
-        print(f"(No Mini-Llama results at {MINI_LLAMA_RESULTS}; run therapml.trainMMLU to compare.)")
+        print(f"(No Mini-Llama results at {MINI_LLAMA_RESULTS}; run therapml.phase_4.trainMMLU to compare.)")
         return
     with open(MINI_LLAMA_RESULTS) as f:
         mini = json.load(f)["mmlu"]

@@ -1,6 +1,6 @@
 """
 Generate summaries for 10 random XLSum English test articles using Qwen3-8B,
-score them with ROUGE-L and BLEU from therapml.nlg_metrics, and save everything
+score them with ROUGE-L and BLEU from therapml.phase_4.nlg_metrics, and save everything
 to a JSON file.
 """
 
@@ -11,10 +11,10 @@ from pathlib import Path
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from therapml.nlg_metrics import ROGUE_L, _tokenize, bleu
+from therapml.phase_4.nlg_metrics import ROGUE_L, _tokenize, bleu
 
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_PATH = PROJECT_ROOT / "xlsum_english" / "english_test.jsonl"
 OUTPUT_PATH = PROJECT_ROOT / "bench_results" / "xlsum_qwen3_8b_summaries.json"
 MODEL_ID = "Qwen/Qwen3-8B"

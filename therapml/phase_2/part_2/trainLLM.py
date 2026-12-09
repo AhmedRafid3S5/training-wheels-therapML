@@ -1,22 +1,3 @@
-"""
-Training Script for Mini-Llama on TinyShakespeare
-=================================================
-
-Requirements implemented:
-  1. Model: MiniLlama (decoder-only transformer with GQA, RoPE, RMSNorm, SwiGLU, and weight tying).
-  2. Optimizer: Custom MyAdam (AdamW) with decoupled weight decay.
-  3. Gradient Clipping: torch.nn.utils.clip_grad_norm_ with max_norm=1.0.
-  4. Learning Rate Schedule: Linear warmup (first 10% of steps) + Cosine decay (remaining 90%).
-  5. Mixed-Precision Training: torch.autocast and GradScaler.
-  6. Precision Benchmark: Compares training throughput (steps/sec) in FP32 vs. BF16/FP16.
-  7. Experiment Logging: Logs loss, learning rate, gradient norms, and generated text samples
-     to Weights & Biases (W&B) if available, with clean local console and CSV logging fallback.
-
-Code style:
-  - Step-by-step logic without compressed one-liners.
-  - Descriptive variable names and thorough line-by-line comments.
-"""
-
 import os
 import math
 import time
@@ -27,9 +8,9 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 # Import our custom components
-from therapml.miniLLaMa import MiniLlama
-from therapml.adamw import MyAdam
-from therapml.tokenizer import BasicTokenizer
+from therapml.phase_2.part_2.miniLLaMa import MiniLlama
+from therapml.phase_1.part_2.adamw import MyAdam
+from therapml.phase_2.part_1.tokenizer import BasicTokenizer
 
 # Optional Weights & Biases logger
 try:
@@ -44,14 +25,14 @@ except ImportError:
 # =============================================================================
 
 # Paths
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DATA_PATH = PROJECT_ROOT / "tests" / "fixtures" / "tinyshakespeare.txt"
 
 # Model Architecture (Compact Mini-Llama for fast and effective training)
 VOCAB_SIZE = 1000          # Vocabulary size (256 raw bytes + 740 merges + 4 specials)
 CONTEXT_LENGTH = 128       # Maximum sequence length (tokens per sample)
 D_MODEL = 256              # Embedding / hidden representation dimension
-NUM_LAYERS = 8             # Number of stacked Transformer blocks
+NUM_LAYERS = 4             # Number of stacked Transformer blocks
 NUM_HEADS = 8              # Number of query attention heads
 NUM_KV_HEADS = 2           # Number of key/value heads for Grouped Query Attention (4:1 ratio)
 D_FF = 688                 # Hidden dimension for the SwiGLU Feed-Forward Network
@@ -59,7 +40,7 @@ ROPE_THETA = 10000.0       # Base frequency for Rotary Positional Embeddings
 
 # Training Parameters
 BATCH_SIZE = 16            # Number of sequences per training step
-TOTAL_STEPS = 2000         # Total optimization steps
+TOTAL_STEPS = 1000         # Total optimization steps
 MAX_LR = 1e-3              # Peak learning rate reached at end of warmup
 MIN_LR = 1e-4              # Minimum learning rate at end of cosine decay
 WARMUP_FRAC = 0.1          # 10% of total steps for linear warmup
@@ -74,39 +55,29 @@ BENCHMARK_SPEED = True     # Run FP32 vs mixed-precision speed comparison before
 USE_WANDB = False          # Set to True to log to Weights & Biases (if installed and logged in)
 
 
-# =============================================================================
-# 2. Learning Rate Scheduler
-# =============================================================================
-
-def get_learning_rate(step: int, total_steps: int, max_lr: float, min_lr: float, warmup_frac: float = 0.1) -> float:
+def get_learning_rate(step, max_steps, max_lr: float, min_lr: float, warmup_frac: float = 0.10):
     """
     Computes the learning rate for the current step using:
       - Linear Warmup for the first `warmup_frac` of steps (from 0 up to max_lr).
       - Cosine Decay for the remaining steps (from max_lr down to min_lr).
     """
-    # Number of warmup steps (e.g. 10% of 1000 = 100 steps)
-    warmup_steps = int(warmup_frac * total_steps)
+    warmup_steps = int(max_steps* warmup_frac)
 
     if step < warmup_steps:
-        # Phase 1: Linear warmup from 0.0 to max_lr
-        current_lr = max_lr * (step / warmup_steps)
-        return current_lr
-    elif step <= total_steps:
-        # Phase 2: Cosine decay from max_lr down to min_lr
-        progress = (step - warmup_steps) / (total_steps - warmup_steps)
+        return max_lr * (step/ warmup_steps)
+    elif step<= max_steps:
+        progress = (step - warmup_steps) / (max_steps - warmup_steps)
         cosine_factor = 0.5 * (1.0 + math.cos(math.pi * progress))
         current_lr = min_lr + cosine_factor * (max_lr - min_lr)
         return current_lr
     else:
-        # Past total_steps: maintain minimum learning rate
         return min_lr
-
 
 # =============================================================================
 # 3. Dataset Preparation & Batching
 # =============================================================================
 
-def prepare_data(text_path: Path, vocab_size: int, device: str = "cpu"):
+def prepare_data(text_path: Path, vocab_size: int):
     """
     Loads text from file, trains a BasicTokenizer, and splits tokens into train/val sets.
     """
@@ -116,31 +87,30 @@ def prepare_data(text_path: Path, vocab_size: int, device: str = "cpu"):
 
     print(f"Loaded {len(raw_text):,} characters.")
 
-    # Train a BPE tokenizer with special tokens on the target device
-    print(f"Training BPE tokenizer on {device}...")
+    # Train a BPE tokenizer with special tokens
+    print("Training BPE tokenizer...")
     special_tokens = ["<PAD>", "<BOS>", "<EOS>", "<UNK>"]
-    tokenizer = BasicTokenizer(device=device)
+    tokenizer = BasicTokenizer()
 
     # Train on the first 50,000 characters to build the vocabulary
     train_slice = raw_text[:50_000]
     tokenizer.train(train_slice, vocab_size=vocab_size, special_tokens=special_tokens)
     print(f"Tokenizer trained with vocab size: {len(tokenizer.vocab)}")
 
-    # Encode the entire corpus into token IDs on the target device
-    print(f"Encoding corpus into token IDs on {device}...")
+    # Encode the entire corpus into token IDs
+    print("Encoding corpus into token IDs...")
     all_tokens = tokenizer.encode(raw_text)
     print(f"Total encoded tokens: {len(all_tokens):,}")
 
     # Split into Train (90%) and Validation (10%) sets
     split_index = int(0.9 * len(all_tokens))
-    train_tokens = torch.tensor(all_tokens[:split_index], dtype=torch.long, device=device)
-    val_tokens = torch.tensor(all_tokens[split_index:], dtype=torch.long, device=device)
+    train_tokens = torch.tensor(all_tokens[:split_index], dtype=torch.long)
+    val_tokens = torch.tensor(all_tokens[split_index:], dtype=torch.long)
 
     print(f"Train split: {len(train_tokens):,} tokens")
     print(f"Val split:   {len(val_tokens):,} tokens")
 
     return tokenizer, train_tokens, val_tokens
-
 
 def get_batch(data: torch.Tensor, batch_size: int, context_length: int, device: str):
     """
@@ -151,35 +121,36 @@ def get_batch(data: torch.Tensor, batch_size: int, context_length: int, device: 
     """
     # Pick random starting indices in the dataset
     max_start_idx = len(data) - context_length - 1
-    random_starts = torch.randint(low=0, high=max_start_idx, size=(batch_size,), device=data.device)
-    offsets = torch.arange(context_length, device=data.device)
-    indices = random_starts.unsqueeze(1) + offsets.unsqueeze(0)
+    # By picking a random start index and blinding carving out exactly context_length tokens
+    # , we guarantee that every single sequence in the batch is perfectly rectangular.
+    random_starts = torch.randint(low=0, high=max_start_idx, size=(batch_size,))
 
-    x = data[indices].to(device)
-    y = data[indices + 1].to(device)
+    # Collect input sequences and corresponding target sequences (shifted by 1 token)
+    input_chunks = []
+    target_chunks = []
+    for start in random_starts:
+        x_chunk = data[start : start + context_length]
+        y_chunk = data[start + 1 : start + context_length + 1]
+        input_chunks.append(x_chunk)
+        target_chunks.append(y_chunk)
+
+    # Stack into 2D tensors of shape (batch_size, context_length)
+    x = torch.stack(input_chunks).to(device)
+    y = torch.stack(target_chunks).to(device)
 
     return x, y
 
-
-# =============================================================================
-# 4. Text Generation Utility
-# =============================================================================
-
 def generate_sample(
-    model: nn.Module,
-    tokenizer: BasicTokenizer,
-    prompt: str,
-    max_new_tokens: int = 50,
-    temperature: float = 0.8,
-    context_length: int = 128,
-    device: str = "cpu",
-) -> str:
-    """
-    Autoregressively generates text starting from a given prompt string.
-    """
+        model: nn.Module,
+        tokenizer: BasicTokenizer,
+        prompt:str,
+        max_new_tokens:int,
+        temperture: float,
+        context_length: int,
+        device,
+):
     model.eval()
 
-    # Encode prompt to token IDs
     prompt_ids = tokenizer.encode(prompt)
     if len(prompt_ids) == 0:
         prompt_ids = [ord("A")]
@@ -188,35 +159,22 @@ def generate_sample(
 
     with torch.no_grad():
         for _ in range(max_new_tokens):
-            # Crop to context window if length exceeds context_length
+            
             context_window = current_ids[-context_length:]
-
-            # Convert to tensor: shape (1, seq_len)
-            input_tensor = torch.tensor([context_window], dtype=torch.long, device=device)
-
-            # Forward pass through model
+            input_tensor   = torch.tensor([context_window], dtype=torch.long, device=device)
             logits = model(input_tensor)
+            last_token_logits = logits[0,-1, :]
 
-            # Get logits of the very last token position: shape (vocab_size,)
-            last_token_logits = logits[0, -1, :]
-
-            # Apply temperature scaling and sample
-            if temperature == 0.0:
-                # Greedy choice: pick highest logit
-                next_token_id = int(torch.argmax(last_token_logits).item())
+            if temperture == 0.0:
+                next_token_id = int(torch.argmax(last_token_logits).item()) #greedy choice
             else:
-                # Temperature sampling
-                scaled_logits = last_token_logits / temperature
-                probabilities = F.softmax(scaled_logits, dim=-1)
+                scaled_logits = last_token_logits / temperture
+                probabilities = F.softmax(scaled_logits, dim= -1)
                 next_token_id = int(torch.multinomial(probabilities, num_samples=1).item())
 
-            current_ids.append(next_token_id)
-
-    # Decode back into readable string
+            current_ids.append(next_token_id) #-> adds new output token to the growing output list 
     generated_text = tokenizer.decode(current_ids)
     return generated_text
-
-
 # =============================================================================
 # 5. Mixed-Precision Speed Benchmark (FP32 vs. BF16 / FP16)
 # =============================================================================
@@ -297,11 +255,6 @@ def compare_training_speed(
     print(f"\n  Speedup from Mixed Precision: {speedup:.2f}x")
     print("=" * 65 + "\n")
 
-
-# =============================================================================
-# 6. Main Training Loop
-# =============================================================================
-
 def train():
     # ── 1. Device Selection ──────────────────────────────────────────────────
     if torch.cuda.is_available():
@@ -319,7 +272,7 @@ def train():
         print(f"Autocast Dtype: {amp_dtype}")
 
     # ── 2. Data Preparation ──────────────────────────────────────────────────
-    tokenizer, train_tokens, val_tokens = prepare_data(DATA_PATH, vocab_size=VOCAB_SIZE, device=device)
+    tokenizer, train_tokens, val_tokens = prepare_data(DATA_PATH, vocab_size=VOCAB_SIZE)
 
     # ── 3. Model Instantiation ───────────────────────────────────────────────
     print("\nInstantiating MiniLlama model...")
@@ -332,8 +285,7 @@ def train():
         num_kv_heads=NUM_KV_HEADS,
         d_ff=D_FF,
         rope_theta=ROPE_THETA,
-        tie_weights=True, 
-        use_MHA_GELU=False # Weight tying between embedding and output head
+        tie_weights=True,  # Weight tying between embedding and output head
     ).to(device)
 
     total_params = sum(p.numel() for p in model.parameters())
@@ -395,15 +347,14 @@ def train():
     for step in range(1, TOTAL_STEPS + 1):
         # 1. Update Learning Rate according to Warmup + Cosine schedule
         current_lr = get_learning_rate(
-            step=step,
-            total_steps=TOTAL_STEPS,
-            max_lr=MAX_LR,
-            min_lr=MIN_LR,
-            warmup_frac=WARMUP_FRAC,
-        )
+                    step=step,
+                    max_steps=TOTAL_STEPS,
+                    max_lr=MAX_LR,
+                    min_lr=MIN_LR,
+                    warmup_frac=WARMUP_FRAC,
+                )
         for param_group in optimizer.param_groups:
-            param_group["lr"] = current_lr
-
+                    param_group["lr"] = current_lr
         # 2. Sample training batch
         x_batch, y_batch = get_batch(train_tokens, BATCH_SIZE, CONTEXT_LENGTH, device)
 
@@ -476,9 +427,9 @@ def train():
                 tokenizer=tokenizer,
                 prompt=sample_prompt,
                 max_new_tokens=40,
-                temperature=0.8,
+                temperture=0.8,
                 context_length=CONTEXT_LENGTH,
-                device=device,
+                device=device
             )
             print(f"\n[Step {step} Generated Sample]:\n{generated_text}\n")
 
@@ -490,7 +441,7 @@ def train():
     print(f"Training completed in {elapsed_total:.2f} seconds ({TOTAL_STEPS / elapsed_total:.1f} steps/sec).")
 
     # Save trained checkpoint
-    save_path = PROJECT_ROOT / "mini_llama_new_trained.pt"
+    save_path = PROJECT_ROOT / "mini_llama_trained.pt"
     torch.save(model.state_dict(), save_path)
     print(f"Model checkpoint saved to: {save_path}")
 

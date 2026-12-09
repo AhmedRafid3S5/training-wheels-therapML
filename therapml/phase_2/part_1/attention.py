@@ -2,7 +2,7 @@ import torch
 import math
 from torch import Tensor
 import torch.nn.functional as F
-from therapml.rope import rope
+from therapml.phase_2.part_1.rope import rope
 
 def scaled_attention(Q,K,V,mask):
 

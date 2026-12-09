@@ -2,7 +2,7 @@ import torch
 import torch.nn as nn
 from torch import Tensor
 
-from therapml.transformer import TransformerBlock, RMSNorm, LayerNorm, TransformerBlock_cached
+from therapml.phase_2.part_2.transformer import TransformerBlock, RMSNorm, LayerNorm, TransformerBlock_cached
 
 class MiniLlama(nn.Module):
 

@@ -9,12 +9,12 @@ from typing import Any
 import torch
 import torch.nn as nn
 from torch import Tensor
-from therapml.linear import MyLinear
-from therapml.activations import Activation
-from therapml.dropout import inverted_dropout
-from therapml.norm import myLayerNorm
-from therapml.loss import Loss
-from therapml.adamw import MyAdam
+from therapml.phase_1.part_2.linear import MyLinear
+from therapml.phase_1.part_2.activations import Activation
+from therapml.phase_1.part_2.dropout import inverted_dropout
+from therapml.phase_1.part_2.norm import myLayerNorm
+from therapml.phase_1.part_2.loss import Loss
+from therapml.phase_1.part_2.adamw import MyAdam
 
 #Layer Wrappers
 #Custom class inherits the nn.Module parent class

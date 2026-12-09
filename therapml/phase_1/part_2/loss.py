@@ -3,7 +3,7 @@ import numpy as np
 from sympy import Float
 from torch import Tensor
 import torch
-from therapml.logsumexp import logsumexp
+from therapml.phase_1.part_1.logsumexp import logsumexp
 
 
 class Loss:

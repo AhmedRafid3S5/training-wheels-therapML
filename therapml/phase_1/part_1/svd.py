@@ -50,7 +50,7 @@ def truncated_svd(matrix, rank):
 
 
 if __name__ == "__main__" :
-  img_path = "therapml/grayscale-image.png"
+  img_path = "therapml/phase_1/part_1/grayscale-image.png"
   img = plt.imread(img_path)
 
   if img.ndim == 3:

@@ -3,7 +3,7 @@ import math
 from torch import Tensor
 import torch.nn.functional as F
 from typing import Any
-from therapml.rope import rope
+from therapml.phase_2.part_1.rope import rope
 
 #Stateful KV Cache Class
 #NOTE: The sole job of this class is to hold a growing tensor of K and V
@@ -143,7 +143,7 @@ def benchmark_generation(
     """
     import time
     import matplotlib.pyplot as plt
-    from therapml.attention import grouped_query_attention
+    from therapml.phase_2.part_1.attention import grouped_query_attention
 
     d_head = d_model // num_heads
     kv_dim = num_kv_heads * d_head
@@ -266,7 +266,7 @@ def benchmark_generation(
     """
     import time
     import matplotlib.pyplot as plt
-    from therapml.attention import grouped_query_attention
+    from therapml.phase_2.part_1.attention import grouped_query_attention
 
     d_head = d_model // num_heads
     kv_dim = num_kv_heads * d_head

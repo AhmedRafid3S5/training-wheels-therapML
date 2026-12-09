@@ -1,5 +1,4 @@
-# Tokenizer artifacts
-*bpe Python-generated files
+# Python-generated files
 __pycache__/
 *.py[oc]
 build/
@@ -7,15 +6,19 @@ dist/
 wheels/
 *.egg-info
 
-# Tokenizer artifacts
-*bpe Virtual environments
+# Virtual environments
 .venv
 tests/adapters.py
 
-# Tokenizer artifacts
-*bpe Quantized model artifacts
+# Quantized model artifacts
 Qwen3-8B-autoawq-4bit/
 Qwen3-8B-autogptq-4bit/
 
 # Tokenizer artifacts
 *bpe*
+
+xlsum_english/
+
+# Large datasets and model checkpoints (GitHub 100 MB limit)
+*.tar.bz2
+*.pt

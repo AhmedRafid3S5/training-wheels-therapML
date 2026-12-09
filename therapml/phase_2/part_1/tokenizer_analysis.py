@@ -15,10 +15,10 @@ import time
 from pathlib import Path
 
 # ── Make project root importable ──────────────────────────────────────────────
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
-from therapml.tokenizer import BasicTokenizer
+from therapml.phase_2.part_1.tokenizer import BasicTokenizer
 
 # ── Corpus ────────────────────────────────────────────────────────────────────
 CORPUS_PATH = ROOT / "tests" / "fixtures" / "tinyshakespeare.txt"

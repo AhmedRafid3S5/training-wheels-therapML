@@ -2,8 +2,8 @@ import torch
 import torch.nn.functional as F
 
 # Import your model and tokenizer classes from your project files
-from therapml.miniLLaMa import MiniLlama
-from therapml.tokenizer import BasicTokenizer
+from therapml.phase_2.part_2.miniLLaMa import MiniLlama
+from therapml.phase_2.part_1.tokenizer import BasicTokenizer
 
 
 def load_chatbot(

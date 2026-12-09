@@ -15,13 +15,13 @@ from pathlib import Path
 import torch
 import torch.nn.functional as F
 
-from therapml.decode_strategies import decode
-from therapml.miniLLaMa import MiniLlama
-from therapml.quantization import quantize_model_int8
-from therapml.tokenizer import BasicTokenizer
+from therapml.phase_3.decode_strategies import decode
+from therapml.phase_2.part_2.miniLLaMa import MiniLlama
+from therapml.phase_3.quantization import quantize_model_int8
+from therapml.phase_2.part_1.tokenizer import BasicTokenizer
 
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_PATH = PROJECT_ROOT / "tests" / "fixtures" / "tinyshakespeare.txt"
 DEFAULT_CHECKPOINT = PROJECT_ROOT / "mini_llama_new_trained.pt"
 FALLBACK_CHECKPOINT = PROJECT_ROOT / "mini_llama_trained.pt"

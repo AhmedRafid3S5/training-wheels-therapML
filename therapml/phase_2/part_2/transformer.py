@@ -5,11 +5,11 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch import Tensor
 
-from therapml.norm import myRMSnorm, myLayerNorm
-from therapml.attention import *
-from therapml.activations import Activation
-from therapml.rope import rope
-from therapml.kv_cache import CachedGQA, run_cached_attention
+from therapml.phase_1.part_2.norm import myRMSnorm, myLayerNorm
+from therapml.phase_2.part_1.attention import *
+from therapml.phase_1.part_2.activations import Activation
+from therapml.phase_2.part_1.rope import rope
+from therapml.phase_2.part_1.kv_cache import CachedGQA, run_cached_attention
 
 # Prenormalization with RMSNorm applied before each sub layer
 

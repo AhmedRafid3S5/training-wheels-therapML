@@ -14,28 +14,28 @@ import torch
 from numpy.typing import NDArray
 from jaxtyping import Bool, Float, Int
 from torch import Tensor, nn
-from therapml.pca import pca
-from therapml.svd import truncated_svd
-from therapml.mle_gaussian import grad_des_mle
-from therapml.logsumexp import logsumexp
-from therapml.dropout import inverted_dropout
-from therapml.norm import myLayerNorm, myRMSnorm
-from therapml.information import Entropy
-from therapml.optimizers import Optimizers
-from therapml.autograd import Value
-from therapml.activations import Activation
-from therapml.linear import MyLinear
-from therapml.loss import Loss
-from therapml.adamw import MyAdam
-from therapml.tensor_sgd import MySGD
-from therapml.custom_mlp import CustomMLP, MyCrossEntropyLoss
-from therapml.adamw import MyAdam
-from therapml.tokenizer import BasicTokenizer
-from therapml.attention import *
-from therapml.rope import rope
-from therapml.kv_cache import *
-from therapml.transformer import TransformerBlock
-from therapml.miniLLaMa import MiniLlama, parameter_audit
+from therapml.phase_1.part_1.pca import pca
+from therapml.phase_1.part_1.svd import truncated_svd
+from therapml.phase_1.part_1.mle_gaussian import grad_des_mle
+from therapml.phase_1.part_1.logsumexp import logsumexp
+from therapml.phase_1.part_2.dropout import inverted_dropout
+from therapml.phase_1.part_2.norm import myLayerNorm, myRMSnorm
+from therapml.phase_1.part_1.information import Entropy
+from therapml.phase_1.part_1.optimizers import Optimizers
+from therapml.phase_1.part_2.autograd import Value
+from therapml.phase_1.part_2.activations import Activation
+from therapml.phase_1.part_2.linear import MyLinear
+from therapml.phase_1.part_2.loss import Loss
+from therapml.phase_1.part_2.adamw import MyAdam
+from therapml.phase_1.part_2.tensor_sgd import MySGD
+from therapml.phase_1.part_2.custom_mlp import CustomMLP, MyCrossEntropyLoss
+from therapml.phase_1.part_2.adamw import MyAdam
+from therapml.phase_2.part_1.tokenizer import BasicTokenizer
+from therapml.phase_2.part_1.attention import *
+from therapml.phase_2.part_1.rope import rope
+from therapml.phase_2.part_1.kv_cache import *
+from therapml.phase_2.part_2.transformer import TransformerBlock
+from therapml.phase_2.part_2.miniLLaMa import MiniLlama, parameter_audit
 
 # ============================================================================
 # Pre-phase: Tensor Operations (kept from original repo)

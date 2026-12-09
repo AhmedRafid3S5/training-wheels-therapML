@@ -8,7 +8,7 @@
 #     - Elementary Math   (MMLU subject: elementary_mathematics)
 #     - Jurisprudence     (MMLU subject: jurisprudence)
 #
-# It follows the same training sequence as therapml/trainLLM.py:
+# It follows the same training sequence as therapml/phase_2/part_2/trainLLM.py:
 #   device selection -> data prep + tokenizer training -> model instantiation
 #   -> mixed-precision speed benchmark -> AdamW (MyAdam) + GradScaler
 #   -> warmup + cosine LR loop with grad clipping, periodic val loss / samples
@@ -33,7 +33,7 @@
 # as parquet files via huggingface_hub, and cached in ~/.cache/huggingface.
 #
 # Usage (from the project root):
-#     .venv/bin/python -m therapml.trainMMLU
+#     .venv/bin/python -m therapml.phase_4.trainMMLU
 # =============================================================================
 
 import json
@@ -50,12 +50,12 @@ import torch.nn.functional as F
 from huggingface_hub import hf_hub_download
 
 # Import our custom components
-from therapml.miniLLaMa import MiniLlama
-from therapml.adamw import MyAdam
-from therapml.tokenizer import BasicTokenizer
+from therapml.phase_2.part_2.miniLLaMa import MiniLlama
+from therapml.phase_1.part_2.adamw import MyAdam
+from therapml.phase_2.part_1.tokenizer import BasicTokenizer
 
 # Reuse the shared training helpers from the original training script
-from therapml.trainLLM import (
+from therapml.phase_2.part_2.trainLLM import (
     get_learning_rate,
     generate_sample,
     compare_training_speed,
@@ -74,7 +74,7 @@ except ImportError:
 # =============================================================================
 
 # Paths
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CHECKPOINT_PATH = PROJECT_ROOT / "mini_llama_mmlu_trained.pt"
 TOKENIZER_PREFIX = PROJECT_ROOT / "bpe_mmlu_4096"
 RESULTS_PATH = PROJECT_ROOT / "bench_results" / "mmlu_mini_llama.json"

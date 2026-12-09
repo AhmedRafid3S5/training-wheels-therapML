@@ -1,6 +1,6 @@
 from pathlib import Path
-from therapml.tokenizer import BasicTokenizer
-from therapml.tokenizer_analysis import load_corpus, SPECIAL_TOKENS
+from therapml.phase_2.part_1.tokenizer import BasicTokenizer
+from therapml.phase_2.part_1.tokenizer_analysis import load_corpus, SPECIAL_TOKENS
 
 #load corpus
 train_text , _= load_corpus()
