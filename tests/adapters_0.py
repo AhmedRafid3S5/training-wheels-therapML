@@ -24,6 +24,7 @@ from therapml.phase_3.quantization import *
 from therapml.phase_4.mmlu_eval import *
 from therapml.phase_4.nlg_metrics import *
 from therapml.phase_5.part_1.rag import *
+from therapml.phase_5.part_1.vector_db import *
 from therapml.phase_5.part_1.embedding_benchmarks import benchmark_embedder,make_embedding_model
 import therapml.phase_4.judge as judge_mod
 
@@ -571,7 +572,7 @@ def get_vector_store(dim: int) -> Any:
 
     Every call to ``get_vector_store`` must return a new, independent collection.
     """
-    raise NotImplementedError
+    return ChromaStore(dim)
 
 
 # --- Part 1 · Task 3: Chunking Strategy Comparison --------------------------------
