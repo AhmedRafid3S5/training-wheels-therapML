@@ -665,7 +665,7 @@ def run_rerank(
     Call ``score_fn`` *once* with all ``(query, text)`` pairs, sort by score
     (the earlier candidate wins a tie), and return the top *top_n* doc ids.
     """
-    raise NotImplementedError
+    return rerank(query, candidates, score_fn, top_n)
 
 
 def get_cross_encoder(name: str) -> Callable[[list[tuple[str, str]]], list[float]]:
@@ -693,7 +693,7 @@ def run_hyde_retrieve(
     asks for a passage answering it. Embed the generated passages (not the
     query), average their embeddings, and return ``search_fn(mean_vector, k)``.
     """
-    raise NotImplementedError
+    return run_HyDE_retrieval(query,llm,embed_fn,search_fn, k, num_hypotheses)
 
 
 def run_decompose_query(query: str, llm: Callable[[str], str]) -> list[str]:
@@ -704,7 +704,7 @@ def run_decompose_query(query: str, llm: Callable[[str], str]) -> list[str]:
     Strip list markers (``"1."``, ``"2)"``, ``"-"``, ``"*"``) and surrounding
     whitespace, and drop empty lines. If nothing is left, return ``[query]``.
     """
-    raise NotImplementedError
+    return decompose_query(query, llm)
 
 
 def run_decomposed_retrieve(
@@ -717,7 +717,7 @@ def run_decomposed_retrieve(
     """Query decomposition: retrieve for every sub-query from
     ``run_decompose_query`` with *retrieve_fn*, fuse the ranked lists with RRF
     (constant *rrf_k*), and return the top *k* doc ids."""
-    raise NotImplementedError
+    return decomposed_retrieval(query,llm,retrieve_fn,k,rrf_k)
 
 
 # --- Part 2 · Task 7: Context Window Engineering ---------------------------------

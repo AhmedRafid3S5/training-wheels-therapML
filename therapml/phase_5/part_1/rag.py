@@ -1,4 +1,6 @@
 import numpy as np
+from collections.abc import Callable 
+from numpy.typing import NDArray
 
 
 def recall_at_k(retrieved: list[list], relevant: list[set], k: int):
@@ -140,3 +142,76 @@ def run_RRF(rankings, k=60):
     fused = list(scores.items())                          # [(doc_id, combined_score), ...]
     fused.sort(key=lambda pair: pair[1], reverse=True)    # best first
     return fused
+
+def rerank(query, candidates, score_fn, top_n):
+    pairs = []
+    for doc_id, text in candidates:
+        pairs.append((query, text))
+
+    scores = score_fn(pairs)
+
+    positions = list(range(len(candidates)))
+    positions.sort(key=lambda i: scores[i], reverse=True)
+
+    top_positions = positions[:top_n]
+    return [candidates[i][0] for i in top_positions]
+
+def run_HyDE_retrieval(
+    query: str,
+    llm: Callable[[str], str],
+    embed_fn: Callable[[list[str]], NDArray],
+    search_fn: Callable[[NDArray, int], list],
+    k: int,
+    num_hypotheses: int = 1,):
+
+    prompt = f"Write a short passage that briefly answers thisquestion, question{query}"
+    passages = []
+    for _ in range(num_hypotheses):
+        passages.append(llm(prompt))
+
+    vectors = embed_fn(passages)
+    mean_vector = np.mean(vectors, axis = 0)
+
+    return search_fn(mean_vector, k)
+
+
+def decompose_query(query, llm):
+    prompt = f"Break this question into simpler sub-questions, one per line: {query}"
+    reply = llm(prompt)
+
+    sub_queries = []
+    for line in reply.split("\n"):
+        line = line.strip()                        # remove surrounding whitespace
+        line = line.lstrip("-*").strip()           # remove "-" or "*" markers
+        if line[:1].isdigit():                     # remove "1." or "2)" markers
+            line = line.lstrip("0123456789").lstrip(".)").strip()
+        if line:                                   # drop empty lines
+            sub_queries.append(line)
+
+    if not sub_queries:
+        return [query]                             # nothing left: fall back
+    return sub_queries
+
+def decomposed_retrieval(query: str,
+    llm: Callable[[str], str],
+    retrieve_fn: Callable[[str], list],
+    k: int,
+    rrf_k: int = 60,):
+
+    #Step 1: Break the multi-hop query into smaller sub queries
+    sub_queries = decompose_query(query, llm)
+    
+    #Step 2: Retrieve docs using a retriever (e.g BM25, VectorDB cos similarity)
+    #        queried on the decomposed sub-queries 
+    all_rankings = []
+    for query in sub_queries:
+        all_rankings.append(retrieve_fn(query))
+    
+    #Step 3: Fuse rankings into one unified ranked docs list
+    fused = run_RRF(all_rankings, rrf_k)
+    
+    #Step 4: Return top_k document doc_ids
+    top_ids = []
+    for doc_id, score in fused[:k]:
+        top_ids.append(doc_id)
+    return top_ids
