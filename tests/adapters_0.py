@@ -641,14 +641,14 @@ def get_bm25_index(corpus: list[list[str]], k1: float = 1.5, b: float = 0.75) ->
     document length. Repeated query terms count once per occurrence. (This is the
     Lucene IDF. ``rank_bm25.BM25Okapi`` uses a different one, so do not wrap it.)
     """
-    raise NotImplementedError
+    return BM25Index(corpus, k1, b)
 
 
 def run_reciprocal_rank_fusion(rankings: list[list], k: int = 60) -> list[tuple[Any, float]]:
     """Fuse ranked lists with RRF: ``score(d) = Σ_r 1 / (k + rank_r(d))`` with
     1-based ranks, summing only over the lists that contain ``d``. Return every
     document as ``(doc_id, score)``, highest score first."""
-    raise NotImplementedError
+    return run_RRF(rankings, k)
 
 
 # --- Part 2 · Task 5: Re-ranking ---------------------------------------------------

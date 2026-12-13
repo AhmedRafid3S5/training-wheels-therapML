@@ -68,3 +68,75 @@ def parent_document_retrieval(query, parents, embed_fn, split_fn, k):
         if len(result) == k:
             break
     return result
+
+
+class BM25Index:
+    """BM25 from scratch. Build once from a tokenized corpus, then call get_scores(query)."""
+
+    def __init__(self, corpus, k1=1.5, b=0.75):
+        self.k1 = k1
+        self.num_docs = len(corpus)
+
+        # How long is each document, and what is the average length?
+        self.doc_lengths = [len(doc) for doc in corpus]
+        if self.num_docs > 0:
+            avg_length = sum(self.doc_lengths) / self.num_docs
+        else:
+            avg_length = 0.0
+
+        # Length normalisation part of the formula, computed once per document:
+        #   k1 * (1 - b + b * |D| / avgdl)
+        self.length_norm = []
+        for length in self.doc_lengths:
+            if avg_length > 0:
+                ratio = length / avg_length
+            else:
+                ratio = 0.0
+            self.length_norm.append(k1 * (1 - b + b * ratio))
+
+        # For every term, remember which documents contain it and how often:
+        #   postings["king"] = [(doc_index, term_count), ...]
+        self.postings = {}
+        for doc_index, doc in enumerate(corpus):
+            counts = {}
+            for term in doc:
+                counts[term] = counts.get(term, 0) + 1
+            for term, count in counts.items():
+                if term not in self.postings:
+                    self.postings[term] = []
+                self.postings[term].append((doc_index, count))
+
+    def get_scores(self, query_tokens):
+        scores = np.zeros(self.num_docs)
+
+        # A repeated query term is counted once per occurrence, so no de-duplication
+        for term in query_tokens:
+            if term not in self.postings:
+                continue  # unknown term, contributes nothing
+            docs_with_term = self.postings[term]
+
+            # IDF: rare terms are worth more than common ones
+            n = len(docs_with_term)
+            idf = np.log(1 + (self.num_docs - n + 0.5) / (n + 0.5))
+
+            # Only the documents that contain the term get a score
+            for doc_index, tf in docs_with_term:
+                scores[doc_index] += idf * tf * (self.k1 + 1) / (tf + self.length_norm[doc_index])
+
+        return scores
+
+
+def run_RRF(rankings, k=60):
+    scores = {}
+    
+    #rankings is a list of lists, each item in the rankings is a list of rankings for a particular document
+    for ranking in rankings:
+        for pos, doc_id in enumerate(ranking):
+            rank = pos + 1
+            if doc_id not in scores:
+                scores[doc_id] = 0.0
+            scores[doc_id] += 1/ (k + rank)
+
+    fused = list(scores.items())                          # [(doc_id, combined_score), ...]
+    fused.sort(key=lambda pair: pair[1], reverse=True)    # best first
+    return fused
