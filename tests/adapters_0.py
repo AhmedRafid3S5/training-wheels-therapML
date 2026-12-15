@@ -26,7 +26,9 @@ from therapml.phase_4.nlg_metrics import *
 from therapml.phase_5.part_1.rag import *
 from therapml.phase_5.part_1.vector_db import *
 from therapml.phase_5.part_1.chunking import fixed_size_chunks, recursive_split
+from therapml.phase_5.part_2.context_strategies import context_budget
 from therapml.phase_5.part_1.embedding_benchmarks import benchmark_embedder,make_embedding_model
+from therapml.phase_5.part_2.rag_pipeline import RagPipeline
 import therapml.phase_4.judge as judge_mod
 
 
@@ -733,7 +735,7 @@ def run_build_context(chunks: list[str], scores: list[float], strategy: str, sep
 
     Sorting is stable: chunks with equal scores keep their given order.
     """
-    raise NotImplementedError
+    return build_context(chunks, scores, strategy, separator)
 
 
 def run_context_budget(
@@ -751,7 +753,7 @@ def run_context_budget(
     take ``decode`` of its first *remaining* tokens (if any remain) and stop.
     Return the selected texts in the order they were taken.
     """
-    raise NotImplementedError
+    return context_budget(chunks, scores, budget, encode, decode)
 
 
 # --- Part 2 · Tasks 4–8: The full pipeline  (rag_pipeline.py) ---------------------
@@ -791,7 +793,8 @@ def get_rag_pipeline(
         e.g. ``[top_n - i for i in range(top_n)]``), and call ``llm`` once with a prompt that contains the question and every
         selected context. Return the LLM's reply as ``answer``.
     """
-    raise NotImplementedError
+    return RagPipeline(documents, embed_fn, llm, encode, decode, context_budget,
+                       min_relevance, score_fn, num_candidates, top_n)
 
 
 # --- Part 2 · Task 9: RAG Evaluation (Ragas-style metrics) ------------------------
@@ -819,7 +822,7 @@ def run_faithfulness(
     check each one with ``is_supported(claim, context)`` where *context* is all
     *contexts* joined with ``"\\n\\n"``, and return the supported fraction.
     Return ``float("nan")`` if the answer has no claims."""
-    raise NotImplementedError
+    return faithfulness(answer, contexts, extract_claims, is_supported)
 
 
 def run_answer_relevancy(
