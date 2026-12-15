@@ -265,6 +265,43 @@ def context_budget(chunks, scores, budget, encode, decode):
 
 
 # ----------------------------------------------------------------------------
+# RAG evaluation metrics (Ragas-style)
+# ----------------------------------------------------------------------------
+
+def context_precision(retrieved, relevant):
+    # walk down the ranking; at every relevant item, note precision@k
+    # (how many of the first k items were relevant), then average these notes
+    hits = 0
+    total = 0.0
+    for k, item in enumerate(retrieved, start=1):
+        if item in relevant:
+            hits += 1
+            total += hits / k
+    if hits == 0:
+        return 0.0
+    return total / hits
+
+
+def context_recall(retrieved, relevant):
+    # which share of the relevant items did we retrieve?
+    if len(relevant) == 0:
+        return 0.0
+    found = [item for item in relevant if item in retrieved]
+    return len(found) / len(relevant)
+
+
+def answer_relevancy(question, answer, generate_questions, embed_fn, n=3):
+    # ask for n questions that the answer would answer, then see how close
+    # they are to the real question (cosine similarity of the embeddings)
+    generated = generate_questions(answer, n)
+    vectors = np.array(embed_fn([question] + generated), dtype=float)
+    vectors = vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
+    question_vector = vectors[0]
+    similarities = vectors[1:] @ question_vector
+    return float(similarities.mean())
+
+
+# ----------------------------------------------------------------------------
 # 4. One job = one question under one strategy
 # ----------------------------------------------------------------------------
 

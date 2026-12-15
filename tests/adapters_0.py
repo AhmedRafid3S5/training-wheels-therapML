@@ -26,7 +26,7 @@ from therapml.phase_4.nlg_metrics import *
 from therapml.phase_5.part_1.rag import *
 from therapml.phase_5.part_1.vector_db import *
 from therapml.phase_5.part_1.chunking import fixed_size_chunks, recursive_split
-from therapml.phase_5.part_2.context_strategies import context_budget
+from therapml.phase_5.part_2.context_strategies import context_budget, context_precision, context_recall, answer_relevancy
 from therapml.phase_5.part_1.embedding_benchmarks import benchmark_embedder,make_embedding_model
 from therapml.phase_5.part_2.rag_pipeline import RagPipeline
 import therapml.phase_4.judge as judge_mod
@@ -804,12 +804,12 @@ def run_context_precision(retrieved: list, relevant: set) -> float:
     """Rank-aware context precision, as in Ragas:
     ``Σ_k precision@k · v_k / (number of relevant items in retrieved)`` with
     ``v_k = 1`` if the k-th retrieved item is relevant. 0.0 if none are."""
-    raise NotImplementedError
+    return context_precision(retrieved, relevant)
 
 
 def run_context_recall(retrieved: list, relevant: set) -> float:
     """Fraction of the *relevant* items that appear in *retrieved*."""
-    raise NotImplementedError
+    return context_recall(retrieved, relevant)
 
 
 def run_faithfulness(
@@ -835,4 +835,4 @@ def run_answer_relevancy(
     """Ragas answer relevancy: generate *n* questions that *answer* would
     answer (``generate_questions(answer, n)``), and return the mean cosine
     similarity between the embedding of *question* and each generated question."""
-    raise NotImplementedError
+    return answer_relevancy(question, answer, generate_questions, embed_fn, n)
