@@ -215,3 +215,34 @@ def decomposed_retrieval(query: str,
     for doc_id, score in fused[:k]:
         top_ids.append(doc_id)
     return top_ids
+
+def build_context(chunks, scores, strategy, separator="\n\n"):
+    # pair each chunk with its score, and remember its original position
+    items = list(zip(scores, chunks))
+
+    if strategy == "naive":
+        ordered = items
+    elif strategy == "relevance_first":
+        # highest score first; sorted() is stable, so ties keep the given order
+        ordered = sorted(items, key=lambda x: x[0], reverse=True)
+    elif strategy == "relevance_last":
+        # lowest score first, so the best chunk ends up last (next to the question)
+        ordered = sorted(items, key=lambda x: x[0])
+    else:
+        raise ValueError(f"unknown strategy: {strategy}")
+
+    return separator.join(chunk for score, chunk in ordered)
+
+
+def faithfulness(answer, contexts, extract_claims, is_supported):
+    # Ragas faithfulness = (claims supported by the context) / (all claims)
+    claims = extract_claims(answer)
+    if len(claims) == 0:
+        return float("nan")  # nothing was claimed, so there is nothing to score
+
+    context = "\n\n".join(contexts)
+    supported = 0
+    for claim in claims:
+        if is_supported(claim, context):
+            supported += 1
+    return supported / len(claims)
