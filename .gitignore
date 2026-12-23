@@ -22,3 +22,6 @@ xlsum_english/
 # Large datasets and model checkpoints (GitHub 100 MB limit)
 *.tar.bz2
 *.pt
+
+# Capstone dataset downloads
+therapml/phase_6/Capstone/data/
