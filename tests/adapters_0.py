@@ -29,6 +29,8 @@ from therapml.phase_5.part_1.chunking import fixed_size_chunks, recursive_split
 from therapml.phase_5.part_2.context_strategies import context_budget, context_precision, context_recall, answer_relevancy
 from therapml.phase_5.part_1.embedding_benchmarks import benchmark_embedder,make_embedding_model
 from therapml.phase_5.part_2.rag_pipeline import RagPipeline
+from therapml.phase_6.part_1._tokenize import *
+from therapml.phase_6.part_1 import lora, dpo
 import therapml.phase_4.judge as judge_mod
 
 
@@ -880,7 +882,7 @@ def run_lora_trainable_params(config: dict, r: int, target_modules: list[str]) -
     ``num_key_value_heads · head_dim``. Raise ``ValueError`` for an unknown
     module name.
     """
-    raise NotImplementedError
+    return lora.lora_trainable_params(config, r, target_modules)
 
 
 def run_finetune_memory_gb(num_params: int, num_trainable_params: int, method: str) -> float:
@@ -897,7 +899,7 @@ def run_finetune_memory_gb(num_params: int, num_trainable_params: int, method: s
 
     Raise ``ValueError`` for any other *method*.
     """
-    raise NotImplementedError
+    return lora.finetune_memory_gb(num_params, num_trainable_params, method)
 
 
 def run_lora_init(d_out: int, d_in: int, r: int) -> tuple[Float[Tensor, "r d_in"], Float[Tensor, "d_out r"]]:
@@ -908,7 +910,7 @@ def run_lora_init(d_out: int, d_in: int, r: int) -> tuple[Float[Tensor, "r d_in"
     ``(d_out, r)`` and is all zeros, so ``ΔW = B A = 0`` and training starts
     exactly at the base model.
     """
-    raise NotImplementedError
+    return lora.lora_init(d_out, d_in, r)
 
 
 def run_lora_forward(
@@ -922,7 +924,7 @@ def run_lora_forward(
     """Forward pass of a LoRA-adapted linear layer without a bias:
     ``x W₀ᵀ + (α / r) · (x Aᵀ) Bᵀ``. Do not build the ``(d_out, d_in)`` update
     ``B A``. Must support autograd and any leading dimensions."""
-    raise NotImplementedError
+    return lora.lora_forward(x, weight, lora_A, lora_B, alpha, r)
 
 
 def run_lora_merge(
@@ -934,7 +936,7 @@ def run_lora_merge(
 ) -> Float[Tensor, "d_out d_in"]:
     """Fold the adapter into the base weight: return ``W₀ + (α / r) · B A``.
     Do not modify *weight* in place."""
-    raise NotImplementedError
+    return lora.lora_merge(weight, lora_A, lora_B, alpha, r)
 
 
 # --- Part 1 · Topic 8: Preference alignment — DPO --------------------------------
@@ -957,7 +959,8 @@ def run_dpo_loss(
     Return ``(loss, chosen_rewards, rejected_rewards)``. The loss must stay
     finite for very large margins (use ``logsigmoid``).
     """
-    raise NotImplementedError
+    return dpo.dpo_loss(policy_chosen_logps, policy_rejected_logps,
+                        reference_chosen_logps, reference_rejected_logps, beta)
 
 
 # --- Part 2 · Step 1: Dataset quality pass and split  (finetune.py) --------------
@@ -1017,7 +1020,7 @@ def run_tokenize_with_loss_mask(
     Return ``{"input_ids", "attention_mask", "labels"}`` as lists of ints of
     equal length, with ``attention_mask`` all ones.
     """
-    raise NotImplementedError
+    return toknize_with_masking(tokenizer,example,max_length,system_prompt)
 
 
 def run_collate(
@@ -1031,7 +1034,7 @@ def run_collate(
     ``DataCollatorForSeq2Seq``: ``input_ids`` with *pad_token_id*,
     ``attention_mask`` with 0 and ``labels`` with *label_pad_token_id*. Return
     ``torch.long`` tensors of shape ``(batch, seq)``. Do not modify *features*."""
-    raise NotImplementedError
+    return collate(features,pad_token_id,label_pad_token_id,pad_to_multiple_of)
 
 
 def run_masked_lm_loss(logits: Float[Tensor, "batch seq vocab"], labels: Int[Tensor, "batch seq"]) -> Float[Tensor, ""]:
@@ -1046,7 +1049,7 @@ def run_sequence_logprobs(logits: Float[Tensor, "batch seq vocab"], labels: Int[
     """Sum of ``log p(labels[:, t + 1] | ids[:, ≤ t])`` over all positions whose
     label is not ``-100``, one value per sequence: the ``log π(y | x)`` that
     DPO compares between the policy and the reference model."""
-    raise NotImplementedError
+    return dpo.sequence_logprobs(logits, labels)
 
 
 # --- Part 2 · Steps 3–4: LoRA setup and training config  (finetune.py) -----------
