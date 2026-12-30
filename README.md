@@ -1,6 +1,6 @@
 # Training Modules - TherapML
 
-A structured training program for the TherapML team, covering foundational ML mathematics through hands-on PyTorch implementation. Fork this repo, implement each task inside `therapml/`, wire your code through `tests/adapters.py` (and `tests/adapters_0.py` for Phases 3–5), and run the automated test suite to validate both **correctness** and **performance**.
+A structured training program for the TherapML team, covering foundational ML mathematics through hands-on PyTorch implementation. Fork this repo, implement each task inside `therapml/`, wire your code through `tests/adapters.py` (and `tests/adapters_0.py` for Phases 3–6), and run the automated test suite to validate both **correctness** and **performance**.
 
 ---
 
@@ -11,7 +11,7 @@ therapml/                            # Your implementation goes here
 ├── __init__.py
 tests/
 ├── adapters.py                      # Glue layer — connect your code to the tests (Phases 1–2)
-├── adapters_0.py                    # Glue layer for Phases 3–5
+├── adapters_0.py                    # Glue layer for Phases 3–6
 ├── conftest.py                      # Shared pytest fixtures & snapshot utilities
 ├── common.py                        # Shared constants (FIXTURES_PATH)
 ├── test_basic_tensor.py             # Pre-phase: tensor multiply & dot product
@@ -76,25 +76,35 @@ tests/
 │   ├── test_bias_and_agreement.py   # Task 4: Cohen's kappa, Pearson, pairwise verdicts, position & verbosity bias probes
 │   └── test_evaluation_integration.py  # Tasks 1–5: Evaluation toolkit on a TinyShakespeare-trained Mini-Llama
 │
-└── phase_5/                         # Weeks 6–7 — Advanced RAG & Context Engineering (adapters in adapters_0.py)
-    ├── common.py                    # Fake embedders (hashing / concept), hybrid corpus, encyclopedia, fake LLM
-    ├── part_1/                      # Week 6 (Days 4–5) — Embeddings & Storage
-    │   ├── test_embeddings.py       # Task 1: Recall@k / Precision@k, embedding model benchmark (dim, latency, recall)
-    │   ├── test_vector_store.py     # Task 2: Vector DB CRUD, metadata filters, recall vs. exact search, latency at 1K/10K/100K
-    │   └── test_chunking.py         # Task 3: Fixed-size, recursive splitting, parent-document retriever, comparison table
-    └── part_2/                      # Week 7 — Advanced Retrieval & Context Engineering
-        ├── test_hybrid_search.py    # Tasks 4–5: BM25, RRF, BM25 vs. dense vs. hybrid, cross-encoder re-ranking
-        ├── test_query_transformation.py  # Task 6: HyDE, query decomposition, multi-hop comparison
-        ├── test_context_engineering.py   # Task 7: Naive vs. relevance-ordered context, budget manager, lost in the middle
-        ├── test_rag_evaluation.py   # Task 9: Context precision / recall, faithfulness, answer relevancy (Ragas-style)
-        └── test_rag_pipeline.py     # Tasks 4–9: Full pipeline, abstention, failure modes, evaluation report
+├── phase_5/                         # Weeks 6–7 — Advanced RAG & Context Engineering (adapters in adapters_0.py)
+│   ├── common.py                    # Fake embedders (hashing / concept), hybrid corpus, encyclopedia, fake LLM
+│   ├── part_1/                      # Week 6 (Days 4–5) — Embeddings & Storage
+│   │   ├── test_embeddings.py       # Task 1: Recall@k / Precision@k, embedding model benchmark (dim, latency, recall)
+│   │   ├── test_vector_store.py     # Task 2: Vector DB CRUD, metadata filters, recall vs. exact search, latency at 1K/10K/100K
+│   │   └── test_chunking.py         # Task 3: Fixed-size, recursive splitting, parent-document retriever, comparison table
+│   └── part_2/                      # Week 7 — Advanced Retrieval & Context Engineering
+│       ├── test_hybrid_search.py    # Tasks 4–5: BM25, RRF, BM25 vs. dense vs. hybrid, cross-encoder re-ranking
+│       ├── test_query_transformation.py  # Task 6: HyDE, query decomposition, multi-hop comparison
+│       ├── test_context_engineering.py   # Task 7: Naive vs. relevance-ordered context, budget manager, lost in the middle
+│       ├── test_rag_evaluation.py   # Task 9: Context precision / recall, faithfulness, answer relevancy (Ragas-style)
+│       └── test_rag_pipeline.py     # Tasks 4–9: Full pipeline, abstention, failure modes, evaluation report
+│
+└── phase_6/                         # Weeks 8–9 — Fine-Tuning Essentials (adapters in adapters_0.py)
+    ├── common.py                    # Llama-3 configs, fake HF-style chat tokenizer (Llama-3 / ChatML), reference losses
+    ├── part_1/                      # Week 8 (Days 1–2) — Concepts: the whiteboard derivations
+    │   ├── test_lora.py             # Topics 2–3: LoRA parameter count (GQA), full vs. LoRA vs. QLoRA memory, init, forward, merge
+    │   └── test_dpo.py              # Topic 8: DPO loss, implicit rewards, β, summed response log-probs, toy optimisation
+    └── part_2/                      # Weeks 8–9 — Hands-on: finetune.py (Trainer + peft)
+        ├── test_data_quality.py     # Step 1: Dedup / filter with a removal log, seeded 90/10 split
+        ├── test_preprocessing.py    # Step 2: Chat template, loss masking (-100), collator, masked causal-LM loss
+        └── test_training_setup.py   # Steps 3–5: TrainingArguments config; optional peft LoRA count, merge_and_unload
 ```
 
 ---
 
 ## How It Works
 
-Every test imports thin adapter functions from `tests/adapters.py` (Phases 1–2) or `tests/adapters_0.py` (Phases 3–5). Each adapter starts as `raise NotImplementedError`. Your job:
+Every test imports thin adapter functions from `tests/adapters.py` (Phases 1–2) or `tests/adapters_0.py` (Phases 3–6). Each adapter starts as `raise NotImplementedError`. Your job:
 
 1. **Implement** the logic inside `therapml/` (create whatever modules and classes you need).
 2. **Wire** your code into the adapter files — replace `raise NotImplementedError` with imports and calls to your implementation.
@@ -138,6 +148,7 @@ pytest tests/phase_3/ -v               # Week 5 — Decoding, quantization, serv
 pytest tests/phase_4/ -v               # Week 6 — LLM evaluation
 pytest tests/phase_5/part_1/ -v        # Week 6 — Embeddings, vector DB, chunking
 pytest tests/phase_5/part_2/ -v        # Week 7 — Hybrid search, re-ranking, query transformation, context, RAG eval
+pytest tests/phase_6/ -v               # Weeks 8–9 — LoRA / DPO derivations, fine-tuning data pipeline
 
 # Run a single task
 pytest tests/phase_1/part_1/test_pca.py -v
@@ -351,6 +362,48 @@ PHASE5_CROSS_ENCODER=cross-encoder/ms-marco-MiniLM-L-12-v2 \
 ```
 
 > NarrativeQA benchmarks, Ragas / DeepEval framework runs, and the failure-mode report are written deliverables. The tests use TinyShakespeare and small synthetic corpora with known answers so they run offline.
+
+---
+
+## Phase 6 — Task Reference
+
+### Fine-Tuning Essentials (Weeks 8–9)
+
+Phase 6 adapters live in **`tests/adapters_0.py`**. The phase is mostly conceptual. Part 1 tests the formulas you must be able to derive on a whiteboard. Part 2 tests the pieces of `finetune.py` that you write yourself around `transformers.Trainer` and `peft`. A small fake tokenizer with the Hugging Face interface (`apply_chat_template`, `decode`, `pad_token_id`, …) stands in for the real one, so the tests run offline and do not need `transformers`. In `finetune.py`, pass the same functions a real `AutoTokenizer`.
+
+#### Part 1: Concepts (Week 8, Days 1–2)
+
+| Test File | Topic | What You Implement | Key Acceptance Criteria |
+|---|---|---|---|
+| `test_lora.py` | Full FT vs. PEFT, LoRA | `run_lora_trainable_params`, `run_finetune_memory_gb`, `run_lora_init`, `run_lora_forward`, `run_lora_merge` | `r·(d_in + d_out)` per matrix with GQA-sized `k_proj`/`v_proj`: **41,943,040** for Llama-3-8B at r=16 on all 7 projections (3,407,872 for q/v at r=8; 11,272,192 for Llama-3.2-1B); memory 16 B/trainable param + 2 B (bf16) or 0.5 B (NF4) per frozen param, so full FT of 8B ≈ 128 GB and QLoRA < 8 GB; `B = 0`, `A` random, so ΔW = 0 and only `B` gets the first gradient; `x W₀ᵀ + (α/r)(x Aᵀ)Bᵀ` equals the merged weight `W₀ + (α/r)BA`, ΔW has rank r, merging is reversible |
+| `test_dpo.py` | Preference alignment (DPO) | `run_dpo_loss`, `run_sequence_logprobs` | Hand-worked loss and implicit rewards `β·log(π_θ/π_ref)`; `ln 2` when policy = reference; only the log-ratios matter; larger β sharpens the loss; finite for huge margins; gradients raise `y_w` and lower `y_l`; summed response log-probs ignore prompt / padding; DPO on a toy policy drives the loss from ln 2 to < 0.1 |
+
+#### Part 2: Hands-On — LoRA Fine-Tuning with the Hugging Face Trainer (`finetune.py`)
+
+| Test File | Step | What You Implement | Key Acceptance Criteria |
+|---|---|---|---|
+| `test_data_quality.py` | 1. Dataset | `run_quality_filter`, `run_train_val_split` | Empty → too short → duplicate (case/whitespace-normalised `(instruction, response)` pair, first one kept), one reason per removed example, removal log always has all three keys; seeded, shuffled, reproducible 90/10 partition that leaves the global RNG alone; 50K examples < 2 s |
+| `test_preprocessing.py` | 2. Preprocessing | `run_tokenize_with_loss_mask`, `run_collate`, `run_masked_lm_loss` | `input_ids` come from the tokenizer's own chat template (Llama-3 and ChatML), **BOS exactly once**; prompt, system prompt and assistant header labelled `-100`; decoding the remaining labels gives exactly the response and its end-of-turn token; right truncation; collator pads `pad`/`0`/`-100` on the right with `pad_to_multiple_of`; shifted loss over response tokens only, prompt and padding get no gradient, padding does not change the loss |
+| `test_training_setup.py` | 3–5. LoRA, training, merge | `get_training_arguments_kwargs`, *(optional)* `get_lora_model`, `run_merge_lora_model` | lr 2e-4, cosine, 3% warmup (`warmup_steps=0.03` on transformers ≥ 5, `warmup_ratio` on 4.x), smallest gradient accumulation reaching an effective batch of 32, bf16, gradient checkpointing, per-step logging, step-based eval, W&B; accepted by `TrainingArguments` if `transformers` is installed. With `transformers` + `peft` (tiny random Llama, offline): only `lora_` params trainable and **their count equals your derivation**, adapter model starts at the base model, `merge_and_unload` gives the same logits with no extra parameters, `run_masked_lm_loss` equals the HF model's loss |
+
+**Conventions the Phase 6 tests rely on** (also documented in `tests/adapters_0.py`):
+
+- **LoRA:** `W′ = W₀ + (α / r)·BA` with `W₀: (d_out, d_in)`, `B: (d_out, r)` zero-initialised and `A: (r, d_in)` random. Llama module names follow Hugging Face (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`), and configs use `LlamaConfig` keys.
+- **Labels:** Hugging Face causal-LM convention. The logits at position t predict `labels[t + 1]`, and `-100` is ignored. The prompt is the conversation without the assistant turn, rendered with `add_generation_prompt=True`.
+- **Tokenization:** `apply_chat_template(messages, tokenize=True, return_dict=False)`. The template already adds BOS, so do not tokenize the rendered string again.
+
+Optional runs (skipped unless available):
+
+```bash
+# peft / transformers checks on a tiny random Llama (no download)
+uv pip install transformers peft
+pytest tests/phase_6/part_2/test_training_setup.py -v
+
+# Loss masking with a real chat template (downloads the tokenizer)
+PHASE6_TOKENIZER=meta-llama/Llama-3.2-1B-Instruct pytest tests/phase_6/part_2/test_preprocessing.py -v -k RealTokenizer
+```
+
+> The concept note, the full `finetune.py` run on Llama-3-8B-Instruct, the W&B loss curves, the Hub adapter with its model card, and the base vs. fine-tuned evaluation table (judge suite + MMLU forgetting, reusing Phase 4) are written deliverables and have no automated tests.
 
 ---
 

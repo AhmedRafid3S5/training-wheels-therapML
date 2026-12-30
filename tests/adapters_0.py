@@ -1,6 +1,6 @@
 """
-Adapter module for Phases 3–5 — glue layer between learner implementations (in
-therapml/) and the Phase 3, 4 and 5 test suites.
+Adapter module for Phases 3–6 — glue layer between learner implementations (in
+therapml/) and the Phase 3, 4, 5 and 6 test suites.
 
 Same rules as ``tests/adapters.py``: implement all logic inside ``therapml/`` and
 only fill in these thin wrapper functions. Phases 3 and 4 build on your Phase 1–2
@@ -836,3 +836,261 @@ def run_answer_relevancy(
     answer (``generate_questions(answer, n)``), and return the mean cosine
     similarity between the embedding of *question* and each generated question."""
     return answer_relevancy(question, answer, generate_questions, embed_fn, n)
+
+
+# ============================================================================
+# Phase 6: Fine-Tuning Essentials  (Weeks 8–9)
+# ============================================================================
+#
+# Part 1 is conceptual and its main deliverable is the concept note. The
+# adapters below are the small formulas you should be able to derive on a
+# whiteboard (LoRA parameter count, memory, the LoRA update, the DPO loss).
+# Part 2 is ``finetune.py`` (Hugging Face ``Trainer`` + ``peft``). The adapters
+# here are the parts of that script you write yourself: the data quality pass,
+# the split, chat-template tokenization with loss masking, the collator and the
+# ``TrainingArguments`` config. The tests use a small fake tokenizer that has
+# the same interface as a Hugging Face tokenizer, so they run offline and
+# without ``transformers``. Pass a real ``AutoTokenizer`` in ``finetune.py``.
+#
+# LoRA notation (Hu et al., 2021), for a frozen weight W₀ of shape (d_out, d_in):
+#
+#   W′ = W₀ + (α / r) · B A        B: (d_out, r) initialised to 0
+#                                  A: (r, d_in)  random
+#   trainable parameters per adapted matrix: r · (d_in + d_out)
+#
+# Hugging Face Llama module names: ``q_proj``, ``k_proj``, ``v_proj``, ``o_proj``
+# (attention) and ``gate_proj``, ``up_proj``, ``down_proj`` (SwiGLU MLP).
+#
+# Log-probabilities and loss masking follow the Hugging Face causal-LM
+# convention: ``labels`` has the same shape as ``input_ids``, the logits at
+# position t predict ``labels[t + 1]``, and a label of ``-100`` is ignored.
+
+# --- Part 1 · Topics 2–3: Full fine-tuning vs. PEFT, LoRA ------------------------
+
+
+def run_lora_trainable_params(config: dict, r: int, target_modules: list[str]) -> int:
+    """Number of trainable LoRA parameters for a Llama model.
+
+    *config* uses the Hugging Face ``LlamaConfig`` names: ``hidden_size``,
+    ``intermediate_size``, ``num_hidden_layers``, ``num_attention_heads``,
+    ``num_key_value_heads`` and optionally ``head_dim`` (default
+    ``hidden_size // num_attention_heads``). Every module in *target_modules*
+    is adapted in every layer, and each adapted matrix adds ``r · (d_in + d_out)``
+    parameters. With GQA, ``k_proj`` and ``v_proj`` map ``hidden_size`` to
+    ``num_key_value_heads · head_dim``. Raise ``ValueError`` for an unknown
+    module name.
+    """
+    raise NotImplementedError
+
+
+def run_finetune_memory_gb(num_params: int, num_trainable_params: int, method: str) -> float:
+    """Back-of-the-envelope GPU memory for fine-tuning, in GB (1 GB = 10⁹ bytes),
+    without activations.
+
+    Every *trainable* parameter costs 16 bytes with AdamW (weights, gradients
+    and two optimizer moments). Frozen base weights cost 2 bytes (bf16) or 0.5
+    bytes (4-bit NF4, ignoring the quantization constants).
+
+    * ``"full"``  – all *num_params* are trainable: ``16 · num_params``
+    * ``"lora"``  – bf16 frozen base + LoRA: ``2 · num_params + 16 · num_trainable_params``
+    * ``"qlora"`` – NF4 frozen base + LoRA: ``0.5 · num_params + 16 · num_trainable_params``
+
+    Raise ``ValueError`` for any other *method*.
+    """
+    raise NotImplementedError
+
+
+def run_lora_init(d_out: int, d_in: int, r: int) -> tuple[Float[Tensor, "r d_in"], Float[Tensor, "d_out r"]]:
+    """Initialise one LoRA adapter and return ``(A, B)``.
+
+    ``A`` has shape ``(r, d_in)`` and random, non-zero entries (e.g. Kaiming
+    uniform, as in ``peft``) drawn from the global torch RNG. ``B`` has shape
+    ``(d_out, r)`` and is all zeros, so ``ΔW = B A = 0`` and training starts
+    exactly at the base model.
+    """
+    raise NotImplementedError
+
+
+def run_lora_forward(
+    x: Float[Tensor, "... d_in"],
+    weight: Float[Tensor, "d_out d_in"],
+    lora_A: Float[Tensor, "r d_in"],
+    lora_B: Float[Tensor, "d_out r"],
+    alpha: float,
+    r: int,
+) -> Float[Tensor, "... d_out"]:
+    """Forward pass of a LoRA-adapted linear layer without a bias:
+    ``x W₀ᵀ + (α / r) · (x Aᵀ) Bᵀ``. Do not build the ``(d_out, d_in)`` update
+    ``B A``. Must support autograd and any leading dimensions."""
+    raise NotImplementedError
+
+
+def run_lora_merge(
+    weight: Float[Tensor, "d_out d_in"],
+    lora_A: Float[Tensor, "r d_in"],
+    lora_B: Float[Tensor, "d_out r"],
+    alpha: float,
+    r: int,
+) -> Float[Tensor, "d_out d_in"]:
+    """Fold the adapter into the base weight: return ``W₀ + (α / r) · B A``.
+    Do not modify *weight* in place."""
+    raise NotImplementedError
+
+
+# --- Part 1 · Topic 8: Preference alignment — DPO --------------------------------
+
+
+def run_dpo_loss(
+    policy_chosen_logps: Float[Tensor, " batch"],
+    policy_rejected_logps: Float[Tensor, " batch"],
+    reference_chosen_logps: Float[Tensor, " batch"],
+    reference_rejected_logps: Float[Tensor, " batch"],
+    beta: float,
+) -> tuple[Float[Tensor, ""], Float[Tensor, " batch"], Float[Tensor, " batch"]]:
+    """The DPO loss (Rafailov et al., 2023). The inputs are summed response
+    log-probabilities ``log π(y | x)`` (see ``run_sequence_logprobs``).
+
+        chosen_rewards   = β · (log π_θ(y_w | x) − log π_ref(y_w | x))
+        rejected_rewards = β · (log π_θ(y_l | x) − log π_ref(y_l | x))
+        loss             = mean(−log σ(chosen_rewards − rejected_rewards))
+
+    Return ``(loss, chosen_rewards, rejected_rewards)``. The loss must stay
+    finite for very large margins (use ``logsigmoid``).
+    """
+    raise NotImplementedError
+
+
+# --- Part 2 · Step 1: Dataset quality pass and split  (finetune.py) --------------
+#
+# Examples are dicts with (at least) ``"instruction"`` and ``"response"`` strings.
+
+
+def run_quality_filter(examples: list[dict], min_response_words: int = 3) -> tuple[list[dict], dict[str, int]]:
+    """Deduplicate and filter instruction data.
+
+    Visit the examples in order and assign each one the first reason that applies:
+
+    1. ``"empty"``     – ``instruction`` or ``response`` is empty or only whitespace
+    2. ``"too_short"`` – ``response`` has fewer than *min_response_words*
+       whitespace-separated words
+    3. ``"duplicate"`` – an earlier *kept* example has the same normalised
+       ``(instruction, response)`` pair, where normalising means lowercasing
+       and collapsing all whitespace runs to one space (``" ".join(s.split()).lower()``)
+
+    Return ``(kept, removed)``: the kept examples (the original dicts, in
+    order) and the number removed for each reason. ``removed`` always has all
+    three keys. Do not modify *examples*.
+    """
+    raise NotImplementedError
+
+
+def run_train_val_split(examples: list, val_fraction: float = 0.1, seed: int = 0) -> tuple[list, list]:
+    """Shuffle with a generator seeded by *seed* (do not touch the global RNG)
+    and split into ``(train, val)`` with ``round(len(examples) · val_fraction)``
+    validation examples. Every example ends up in exactly one split. The same
+    seed always gives the same split. Do not modify *examples*."""
+    raise NotImplementedError
+
+
+# --- Part 2 · Step 2: Preprocessing  (finetune.py) -------------------------------
+
+
+def run_tokenize_with_loss_mask(
+    tokenizer: Any, example: dict, max_length: int, system_prompt: str | None = None
+) -> dict[str, list[int]]:
+    """Format one example with the tokenizer's chat template, tokenize it and
+    mask the prompt.
+
+    * Messages: an optional ``{"role": "system", "content": system_prompt}``,
+      then ``{"role": "user", "content": example["instruction"]}`` and
+      ``{"role": "assistant", "content": example["response"]}``.
+    * ``input_ids`` is ``tokenizer.apply_chat_template(messages, tokenize=True,
+      return_dict=False)``. The template already adds the BOS token, so do not
+      add it a second time (e.g. by calling ``tokenizer(text)`` on the
+      rendered string).
+    * The prompt is the same messages without the assistant turn, rendered
+      with ``add_generation_prompt=True``. Its tokens are a prefix of
+      ``input_ids``. Their labels are ``-100``. Every later position (the
+      response and the end-of-turn tokens after it) has ``label = input_id``.
+    * Truncate all three lists on the right to *max_length*. Do not pad.
+
+    Return ``{"input_ids", "attention_mask", "labels"}`` as lists of ints of
+    equal length, with ``attention_mask`` all ones.
+    """
+    raise NotImplementedError
+
+
+def run_collate(
+    features: list[dict[str, list[int]]],
+    pad_token_id: int,
+    label_pad_token_id: int = -100,
+    pad_to_multiple_of: int | None = None,
+) -> dict[str, Int[Tensor, "batch seq"]]:
+    """Pad a batch from ``run_tokenize_with_loss_mask`` on the right to the
+    longest sequence (rounded up to *pad_to_multiple_of* if given), like
+    ``DataCollatorForSeq2Seq``: ``input_ids`` with *pad_token_id*,
+    ``attention_mask`` with 0 and ``labels`` with *label_pad_token_id*. Return
+    ``torch.long`` tensors of shape ``(batch, seq)``. Do not modify *features*."""
+    raise NotImplementedError
+
+
+def run_masked_lm_loss(logits: Float[Tensor, "batch seq vocab"], labels: Int[Tensor, "batch seq"]) -> Float[Tensor, ""]:
+    """Causal-LM loss with loss masking, as computed by Hugging Face models:
+    the logits at position t predict ``labels[:, t + 1]``, positions with label
+    ``-100`` are ignored, and the result is the mean cross-entropy over every
+    remaining token in the batch."""
+    raise NotImplementedError
+
+
+def run_sequence_logprobs(logits: Float[Tensor, "batch seq vocab"], labels: Int[Tensor, "batch seq"]) -> Float[Tensor, " batch"]:
+    """Sum of ``log p(labels[:, t + 1] | ids[:, ≤ t])`` over all positions whose
+    label is not ``-100``, one value per sequence: the ``log π(y | x)`` that
+    DPO compares between the policy and the reference model."""
+    raise NotImplementedError
+
+
+# --- Part 2 · Steps 3–4: LoRA setup and training config  (finetune.py) -----------
+
+
+def get_training_arguments_kwargs(
+    output_dir: str,
+    per_device_train_batch_size: int,
+    num_devices: int = 1,
+    effective_batch_size: int = 32,
+    num_train_epochs: int = 1,
+    seed: int = 42,
+) -> dict:
+    """The keyword arguments you pass to ``transformers.TrainingArguments``.
+    Return a plain dict (the tests do not need ``transformers``) with at least:
+
+        output_dir, seed, num_train_epochs, per_device_train_batch_size  – as given
+        gradient_accumulation_steps – the smallest value with
+                                      per_device · num_devices · accumulation ≥ effective_batch_size
+        learning_rate      = 2e-4
+        lr_scheduler_type  = "cosine"
+        3% warmup          – ``warmup_steps=0.03`` (transformers ≥ 5, a float < 1 is a ratio)
+                             or ``warmup_ratio=0.03`` (transformers 4.x)
+        bf16               = True
+        gradient_checkpointing = True
+        logging_steps      = 1                 (per-step logging)
+        eval_strategy      = "steps", with a positive integer eval_steps
+        report_to          = "wandb"           (or a list containing it)
+    """
+    raise NotImplementedError
+
+
+def get_lora_model(model: nn.Module, r: int, lora_alpha: int, lora_dropout: float, target_modules: list[str]) -> nn.Module:
+    """*Optional* — only tested when ``transformers`` and ``peft`` are installed.
+
+    Wrap a Hugging Face causal LM with ``peft.get_peft_model`` and
+    ``LoraConfig(r, lora_alpha, lora_dropout, target_modules,
+    task_type="CAUSAL_LM")``. Only the LoRA matrices may be trainable."""
+    raise NotImplementedError
+
+
+def run_merge_lora_model(peft_model: nn.Module) -> nn.Module:
+    """*Optional* — only tested when ``transformers`` and ``peft`` are installed.
+
+    Return a plain model with every adapter folded into its base weight
+    (``merge_and_unload``). It must give the same logits as *peft_model*."""
+    raise NotImplementedError
