@@ -30,7 +30,9 @@ from therapml.phase_5.part_2.context_strategies import context_budget, context_p
 from therapml.phase_5.part_1.embedding_benchmarks import benchmark_embedder,make_embedding_model
 from therapml.phase_5.part_2.rag_pipeline import RagPipeline
 from therapml.phase_6.part_1._tokenize import *
+from therapml.phase_6.part_2._normalize import *      
 from therapml.phase_6.part_1 import lora, dpo
+from therapml.phase_6.part_2 import lora_module
 import therapml.phase_4.judge as judge_mod
 
 
@@ -984,7 +986,7 @@ def run_quality_filter(examples: list[dict], min_response_words: int = 3) -> tup
     order) and the number removed for each reason. ``removed`` always has all
     three keys. Do not modify *examples*.
     """
-    raise NotImplementedError
+    return quality_filter(examples, min_response_words)
 
 
 def run_train_val_split(examples: list, val_fraction: float = 0.1, seed: int = 0) -> tuple[list, list]:
@@ -992,7 +994,7 @@ def run_train_val_split(examples: list, val_fraction: float = 0.1, seed: int = 0
     and split into ``(train, val)`` with ``round(len(examples) · val_fraction)``
     validation examples. Every example ends up in exactly one split. The same
     seed always gives the same split. Do not modify *examples*."""
-    raise NotImplementedError
+    return train_val_split(examples,val_fraction,seed)
 
 
 # --- Part 2 · Step 2: Preprocessing  (finetune.py) -------------------------------
@@ -1042,7 +1044,7 @@ def run_masked_lm_loss(logits: Float[Tensor, "batch seq vocab"], labels: Int[Ten
     the logits at position t predict ``labels[:, t + 1]``, positions with label
     ``-100`` are ignored, and the result is the mean cross-entropy over every
     remaining token in the batch."""
-    raise NotImplementedError
+    return lora_module.masked_lm_loss(logits, labels)
 
 
 def run_sequence_logprobs(logits: Float[Tensor, "batch seq vocab"], labels: Int[Tensor, "batch seq"]) -> Float[Tensor, " batch"]:
@@ -1079,7 +1081,9 @@ def get_training_arguments_kwargs(
         eval_strategy      = "steps", with a positive integer eval_steps
         report_to          = "wandb"           (or a list containing it)
     """
-    raise NotImplementedError
+    return lora_module.training_arguments_kwargs(
+        output_dir, per_device_train_batch_size, num_devices,
+        effective_batch_size, num_train_epochs, seed)
 
 
 def get_lora_model(model: nn.Module, r: int, lora_alpha: int, lora_dropout: float, target_modules: list[str]) -> nn.Module:
@@ -1088,7 +1092,7 @@ def get_lora_model(model: nn.Module, r: int, lora_alpha: int, lora_dropout: floa
     Wrap a Hugging Face causal LM with ``peft.get_peft_model`` and
     ``LoraConfig(r, lora_alpha, lora_dropout, target_modules,
     task_type="CAUSAL_LM")``. Only the LoRA matrices may be trainable."""
-    raise NotImplementedError
+    return lora_module.lora_model(model, r, lora_alpha, lora_dropout, target_modules)
 
 
 def run_merge_lora_model(peft_model: nn.Module) -> nn.Module:
@@ -1096,4 +1100,4 @@ def run_merge_lora_model(peft_model: nn.Module) -> nn.Module:
 
     Return a plain model with every adapter folded into its base weight
     (``merge_and_unload``). It must give the same logits as *peft_model*."""
-    raise NotImplementedError
+    return lora_module.merge_lora_model(peft_model)
